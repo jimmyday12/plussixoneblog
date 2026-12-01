@@ -1,8 +1,26 @@
 library(testthat)
 library(here)
 
+# Helper: has the season the predictions belong to finished? The predictions
+# file is only rewritten while a season is in progress (or once next season's
+# fixture is out), so after the Grand Final it keeps holding the Grand Final
+# prediction. The season is over once every predicted game has a result and the
+# last of them is a single-game finals round - the Grand Final.
+.season_finished <- function(preds) {
+  results <- read.csv(here::here("data_files", "processed-data", "AFLM_results.csv"))
+  keys <- c("Season", "Round.Number", "Home.Team", "Away.Team")
+  played <- merge(preds[keys], results[c(keys, "Round.Type")], by = keys)
+  if (nrow(played) == 0 || nrow(played) < nrow(preds)) return(FALSE)
+  last_season <- max(played$Season)
+  last_round  <- max(played$Round.Number[played$Season == last_season])
+  final_round <- results[results$Season == last_season &
+                           results$Round.Number == last_round, ]
+  nrow(final_round) == 1 && identical(final_round$Round.Type, "Finals")
+}
+
 # Helper: detect off-season from a predictions data frame
 .is_off_season <- function(preds) {
+  if (.season_finished(preds)) return(TRUE)
   pred_dates <- as.Date(preds$Date)
   as.numeric(Sys.Date() - max(pred_dates)) > 120
 }
@@ -124,7 +142,11 @@ describe("AFLM_results.csv", {
   it("has results for the current season", {
     results <- read.csv(results_path)
     current_year <- as.integer(format(Sys.Date(), "%Y"))
-    expect_true(any(results$Season == current_year))
+    # From New Year until Opening Round (early-to-mid March) the latest
+    # results are still last season's
+    before_season <- as.integer(format(Sys.Date(), "%m")) < 4
+    expected_season <- if (before_season) current_year - 1 else current_year
+    expect_true(any(results$Season >= expected_season))
   })
 
 })
@@ -175,11 +197,14 @@ describe("AFLM_predictions.csv", {
     expect_true(any(as.Date(preds$Date) >= Sys.Date()))
   })
 
-  it("Season values are the current year", {
+  it("Season values are a single current or upcoming season", {
     preds <- read.csv(pred_path)
     if (.is_off_season(preds)) skip("Off-season")
     current_year <- as.integer(format(Sys.Date(), "%Y"))
-    expect_true(all(preds$Season == current_year))
+    # Once next year's fixture is published (usually in November) the pipeline
+    # moves on to predicting the opening games of the new season
+    expect_length(unique(preds$Season), 1)
+    expect_true(preds$Season[1] %in% c(current_year, current_year + 1))
   })
 
 })
