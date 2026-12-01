@@ -1,0 +1,208 @@
+Season,Game,Date,Day,Time,Round.Number,Venue,Home.Team,Away.Team,Prediction,Probability,Result,Predicted_Round,Predicted_At
+2027,17057,2027-03-17,"Wed, 17",00:00,1,S.C.G.,Sydney,Geelong,13,0.665,Sydney by 13,0,2026-12-01 11:24
+2027,17058,2027-03-18,"Thu, 18",00:00,1,Perth Stadium,Fremantle,Footscray,19.7,0.726,Fremantle by 20,0,2026-12-01 11:24
+2027,17059,2027-03-19,"Fri, 19",00:00,1,M.C.G.,Hawthorn,Brisbane Lions,-2.2,0.486,Brisbane Lions by 2,0,2026-12-01 11:24
+2027,17060,2027-03-20,"Sat, 20",00:00,1,M.C.G.,Richmond,Carlton,-48.2,0.108,Carlton by 48,0,2026-12-01 11:24
+2027,17061,2027-03-20,"Sat, 20",00:00,1,Adelaide Oval,Adelaide,GWS,31.4,0.812,Adelaide by 31,0,2026-12-01 11:24
+2027,17062,2027-03-20,"Sat, 20",00:00,1,M.C.G.,St Kilda,Collingwood,-23.2,0.264,Collingwood by 23,0,2026-12-01 11:24
+2027,17063,2027-03-21,"Sun, 21",00:00,1,Docklands,North Melbourne,Port Adelaide,7.4,0.604,North Melbourne by 7,0,2026-12-01 11:24
+2027,17064,2027-03-21,"Sun, 21",00:00,1,M.C.G.,Melbourne,Essendon,42.7,0.877,Melbourne by 43,0,2026-12-01 11:24
+2027,17065,2027-03-21,"Sun, 21",00:00,1,Perth Stadium,West Coast,Gold Coast,-20.1,0.29,Gold Coast by 20,0,2026-12-01 11:24
+2027,17066,2027-03-25,"Thu, 25",00:00,2,Gabba,Brisbane Lions,Collingwood,28.1,0.79,Brisbane Lions by 28,0,2026-12-01 11:24
+2027,17067,2027-03-26,"Fri, 26",00:00,2,Docklands,North Melbourne,Carlton,-26,0.242,Carlton by 26,0,2026-12-01 11:24
+2027,17068,2027-03-26,"Fri, 26",00:00,2,Perth Stadium,Fremantle,Adelaide,17.3,0.705,Fremantle by 17,0,2026-12-01 11:24
+2027,17069,2027-03-27,"Sat, 27",00:00,2,Corroboree Group Oval Manuka,GWS,West Coast,32.2,0.817,GWS by 32,0,2026-12-01 11:24
+2027,17070,2027-03-27,"Sat, 27",00:00,2,People First Stadium,Gold Coast,Richmond,24.2,0.762,Gold Coast by 24,0,2026-12-01 11:24
+2027,17071,2027-03-27,"Sat, 27",00:00,2,Adelaide Oval,Port Adelaide,Melbourne,-14.2,0.346,Melbourne by 14,0,2026-12-01 11:24
+2027,17072,2027-03-28,"Sun, 28",00:00,2,M.C.G.,Essendon,Sydney,-50,0.099,Sydney by 50,0,2026-12-01 11:24
+2027,17073,2027-03-28,"Sun, 28",00:00,2,Docklands,Footscray,St Kilda,20,0.729,Footscray by 20,0,2026-12-01 11:24
+2027,17074,2027-03-29,"Mon, 29",00:00,2,M.C.G.,Geelong,Hawthorn,-2.3,0.484,Hawthorn by 2,0,2026-12-01 11:24
+2027,17075,2027-04-01,"Thu, 01",00:00,3,M.C.G.,Collingwood,Fremantle,-9.8,0.393,Fremantle by 10,0,2026-12-01 11:24
+2027,17076,2027-04-02,"Fri, 02",00:00,3,S.C.G.,Sydney,GWS,36.8,0.845,Sydney by 37,0,2026-12-01 11:24
+2027,17077,2027-04-02,"Fri, 02",00:00,3,Docklands,Carlton,Brisbane Lions,-4.2,0.46,Brisbane Lions by 4,0,2026-12-01 11:24
+2027,17078,2027-04-03,"Sat, 03",00:00,3,Docklands,St Kilda,Melbourne,-5.3,0.447,Melbourne by 5,0,2026-12-01 11:24
+2027,17079,2027-04-03,"Sat, 03",00:00,3,Adelaide Oval,Adelaide,Footscray,9.2,0.625,Adelaide by 9,0,2026-12-01 11:24
+2027,17080,2027-04-03,"Sat, 03",00:00,3,M.C.G.,Hawthorn,Essendon,50.2,0.914,Hawthorn by 50,0,2026-12-01 11:24
+2027,17081,2027-04-04,"Sun, 04",00:00,3,Kardinia Park,Geelong,Richmond,58.2,0.949,Geelong by 58,0,2026-12-01 11:24
+2027,17082,2027-04-04,"Sun, 04",00:00,3,People First Stadium,Gold Coast,North Melbourne,6.9,0.598,Gold Coast by 7,0,2026-12-01 11:24
+2027,17083,2027-04-04,"Sun, 04",00:00,3,Perth Stadium,West Coast,Port Adelaide,-10.6,0.384,Port Adelaide by 11,0,2026-12-01 11:24
+2027,17084,2027-04-08,"Thu, 08",00:00,4,Adelaide Oval,Adelaide,Brisbane Lions,5.1,0.577,Adelaide by 5,0,2026-12-01 11:24
+2027,17085,2027-04-09,"Fri, 09",00:00,4,Adelaide Oval,Sydney,Collingwood,11.3,0.647,Sydney by 11,0,2026-12-01 11:24
+2027,17086,2027-04-10,"Sat, 10",00:00,4,Barossa Park,Gold Coast,GWS,-3.3,0.472,GWS by 3,0,2026-12-01 11:24
+2027,17087,2027-04-10,"Sat, 10",00:00,4,Adelaide Oval,Carlton,Melbourne,3.9,0.563,Carlton by 4,0,2026-12-01 11:24
+2027,17088,2027-04-10,"Sat, 10",00:00,4,Norwood Oval,Richmond,West Coast,3.3,0.555,Richmond by 3,0,2026-12-01 11:24
+2027,17089,2027-04-10,"Sat, 10",00:00,4,Adelaide Oval,Fremantle,Hawthorn,4.3,0.567,Fremantle by 4,0,2026-12-01 11:24
+2027,17090,2027-04-11,"Sun, 11",00:00,4,Norwood Oval,Essendon,North Melbourne,-24.7,0.252,North Melbourne by 25,0,2026-12-01 11:24
+2027,17091,2027-04-11,"Sun, 11",00:00,4,Barossa Park,St Kilda,Geelong,-27.1,0.234,Geelong by 27,0,2026-12-01 11:24
+2027,17092,2027-04-11,"Sun, 11",00:00,4,Adelaide Oval,Port Adelaide,Footscray,-21.8,0.275,Footscray by 22,0,2026-12-01 11:24
+2027,17093,2027-04-15,"Thu, 15",00:00,5,M.C.G.,Carlton,Collingwood,4.3,0.568,Carlton by 4,0,2026-12-01 11:24
+2027,17094,2027-04-16,"Fri, 16",00:00,5,M.C.G.,Melbourne,Sydney,-6.3,0.434,Sydney by 6,0,2026-12-01 11:24
+2027,17095,2027-04-16,"Fri, 16",00:00,5,Perth Stadium,Fremantle,West Coast,57.4,0.946,Fremantle by 57,0,2026-12-01 11:24
+2027,17096,2027-04-17,"Sat, 17",00:00,5,Adelaide Oval,Adelaide,Gold Coast,35.8,0.839,Adelaide by 36,0,2026-12-01 11:24
+2027,17097,2027-04-17,"Sat, 17",00:00,5,M.C.G.,Richmond,North Melbourne,-10.4,0.386,North Melbourne by 10,0,2026-12-01 11:24
+2027,17098,2027-04-17,"Sat, 17",00:00,5,Docklands,Footscray,Hawthorn,3,0.551,Footscray by 3,0,2026-12-01 11:24
+2027,17099,2027-04-18,"Sun, 18",00:00,5,M.C.G.,Essendon,Geelong,-51.5,0.092,Geelong by 52,0,2026-12-01 11:24
+2027,17100,2027-04-18,"Sun, 18",00:00,5,Docklands,St Kilda,Port Adelaide,13.9,0.674,St Kilda by 14,0,2026-12-01 11:24
+2027,17101,2027-04-18,"Sun, 18",00:00,5,Gabba,Brisbane Lions,GWS,42.9,0.878,Brisbane Lions by 43,0,2026-12-01 11:24
+2027,17102,2027-04-22,"Thu, 22",00:00,6,People First Stadium,Gold Coast,Hawthorn,-20.3,0.288,Hawthorn by 20,0,2026-12-01 11:24
+2027,17103,2027-04-23,"Fri, 23",00:00,6,S.C.G.,Sydney,Adelaide,15.5,0.689,Sydney by 16,0,2026-12-01 11:24
+2027,17104,2027-04-24,"Sat, 24",00:00,6,Gabba,Brisbane Lions,West Coast,63.3,0.97,Brisbane Lions by 63,0,2026-12-01 11:24
+2027,17105,2027-04-24,"Sat, 24",00:00,6,Kardinia Park,Geelong,North Melbourne,43.5,0.881,Geelong by 44,0,2026-12-01 11:24
+2027,17106,2027-04-24,"Sat, 24",00:00,6,M.C.G.,Melbourne,Richmond,40.2,0.864,Melbourne by 40,0,2026-12-01 11:24
+2027,17107,2027-04-24,"Sat, 24",00:00,6,Adelaide Oval,Port Adelaide,Carlton,-21.1,0.281,Carlton by 21,0,2026-12-01 11:24
+2027,17108,2027-04-25,"Sun, 25",00:00,6,Corroboree Group Oval Manuka,GWS,Footscray,-17,0.318,Footscray by 17,0,2026-12-01 11:24
+2027,17109,2027-04-25,"Sun, 25",00:00,6,M.C.G.,Collingwood,Essendon,41.5,0.871,Collingwood by 42,0,2026-12-01 11:24
+2027,17110,2027-04-25,"Sun, 25",00:00,6,Perth Stadium,Fremantle,St Kilda,43.1,0.879,Fremantle by 43,0,2026-12-01 11:24
+2027,17111,2027-04-29,"Thu, 29",00:00,7,Gabba,Brisbane Lions,Sydney,12.6,0.661,Brisbane Lions by 13,0,2026-12-01 11:24
+2027,17112,2027-04-30,"Fri, 30",00:00,7,M.C.G.,Hawthorn,Carlton,2.2,0.542,Hawthorn by 2,0,2026-12-01 11:24
+2027,17113,2027-05-01,"Sat, 01",00:00,7,TIO Traeger Park,Melbourne,Adelaide,-9.5,0.397,Adelaide by 10,0,2026-12-01 11:24
+2027,17114,2027-05-01,"Sat, 01",00:00,7,Docklands,Essendon,Fremantle,-52.1,0.089,Fremantle by 52,0,2026-12-01 11:24
+2027,17115,2027-05-01,"Sat, 01",00:00,7,ENGIE Stadium,GWS,Geelong,-25.1,0.249,Geelong by 25,0,2026-12-01 11:24
+2027,17116,2027-05-01,"Sat, 01",00:00,7,Perth Stadium,West Coast,Collingwood,-33.8,0.188,Collingwood by 34,0,2026-12-01 11:24
+2027,17117,2027-05-02,"Sun, 02",00:00,7,Eureka Stadium,Footscray,Gold Coast,27.7,0.787,Footscray by 28,0,2026-12-01 11:24
+2027,17118,2027-05-02,"Sun, 02",00:00,7,Ninja Stadium,Richmond,Port Adelaide,-18.4,0.305,Port Adelaide by 18,0,2026-12-01 11:24
+2027,17119,2027-05-02,"Sun, 02",00:00,7,Docklands,North Melbourne,St Kilda,-7.2,0.424,St Kilda by 7,0,2026-12-01 11:24
+2027,17120,2027-05-06,"Thu, 06",00:00,8,M.C.G.,Carlton,Geelong,-2.7,0.479,Geelong by 3,0,2026-12-01 11:24
+2027,17121,2027-05-07,"Fri, 07",00:00,8,Docklands,Collingwood,Footscray,-16.2,0.326,Footscray by 16,0,2026-12-01 11:24
+2027,17122,2027-05-07,"Fri, 07",00:00,8,Adelaide Oval,Port Adelaide,Adelaide,-33.5,0.19,Adelaide by 34,0,2026-12-01 11:24
+2027,17123,2027-05-08,"Sat, 08",00:00,8,People First Stadium,Gold Coast,Essendon,31.9,0.815,Gold Coast by 32,0,2026-12-01 11:24
+2027,17124,2027-05-08,"Sat, 08",00:00,8,Docklands,St Kilda,Richmond,33.8,0.827,St Kilda by 34,0,2026-12-01 11:24
+2027,17125,2027-05-08,"Sat, 08",00:00,8,S.C.G.,Sydney,North Melbourne,46.2,0.895,Sydney by 46,0,2026-12-01 11:24
+2027,17126,2027-05-09,"Sun, 09",00:00,8,York Park,Hawthorn,GWS,30.8,0.808,Hawthorn by 31,0,2026-12-01 11:24
+2027,17127,2027-05-09,"Sun, 09",00:00,8,M.C.G.,Melbourne,West Coast,54,0.931,Melbourne by 54,0,2026-12-01 11:24
+2027,17128,2027-05-09,"Sun, 09",00:00,8,Perth Stadium,Fremantle,Brisbane Lions,10.8,0.642,Fremantle by 11,0,2026-12-01 11:24
+2027,17129,2027-05-13,"Thu, 13",00:00,9,Adelaide Oval,Adelaide,Geelong,5.5,0.582,Adelaide by 6,0,2026-12-01 11:24
+2027,17130,2027-05-14,"Fri, 14",00:00,9,M.C.G.,Richmond,Essendon,0.6,0.521,Richmond by 1,0,2026-12-01 11:24
+2027,17131,2027-05-15,"Sat, 15",00:00,9,ENGIE Stadium,GWS,Fremantle,-27.6,0.23,Fremantle by 28,0,2026-12-01 11:24
+2027,17132,2027-05-15,"Sat, 15",00:00,9,M.C.G.,Melbourne,Gold Coast,25.7,0.773,Melbourne by 26,0,2026-12-01 11:24
+2027,17133,2027-05-15,"Sat, 15",00:00,9,Perth Stadium,West Coast,Sydney,-49.8,0.1,Sydney by 50,0,2026-12-01 11:24
+2027,17134,2027-05-15,"Sat, 15",00:00,9,Docklands,Hawthorn,Port Adelaide,32,0.816,Hawthorn by 32,0,2026-12-01 11:24
+2027,17135,2027-05-16,"Sun, 16",00:00,9,Gabba,Brisbane Lions,St Kilda,44.6,0.887,Brisbane Lions by 45,0,2026-12-01 11:24
+2027,17136,2027-05-16,"Sun, 16",00:00,9,M.C.G.,Carlton,Footscray,5.8,0.586,Carlton by 6,0,2026-12-01 11:24
+2027,17137,2027-05-16,"Sun, 16",00:00,9,Docklands,North Melbourne,Collingwood,-13.1,0.357,Collingwood by 13,0,2026-12-01 11:24
+2027,17138,2027-05-20,"Thu, 20",00:00,10,Perth Stadium,Fremantle,Melbourne,29.3,0.798,Fremantle by 29,0,2026-12-01 11:24
+2027,17139,2027-05-21,"Fri, 21",00:00,10,S.C.G.,Sydney,Hawthorn,18.1,0.712,Sydney by 18,0,2026-12-01 11:24
+2027,17140,2027-05-22,"Sat, 22",00:00,10,Adelaide Oval,Port Adelaide,Brisbane Lions,-27.4,0.232,Brisbane Lions by 27,0,2026-12-01 11:24
+2027,17141,2027-05-22,"Sat, 22",00:00,10,Kardinia Park,Geelong,West Coast,62.1,0.965,Geelong by 62,0,2026-12-01 11:24
+2027,17142,2027-05-22,"Sat, 22",00:00,10,Docklands,Footscray,North Melbourne,27.4,0.785,Footscray by 27,0,2026-12-01 11:24
+2027,17143,2027-05-22,"Sat, 22",00:00,10,M.C.G.,Collingwood,Richmond,39.7,0.861,Collingwood by 40,0,2026-12-01 11:24
+2027,17144,2027-05-23,"Sun, 23",00:00,10,Docklands,St Kilda,GWS,5.1,0.577,St Kilda by 5,0,2026-12-01 11:24
+2027,17145,2027-05-23,"Sun, 23",00:00,10,M.C.G.,Essendon,Adelaide,-44.6,0.126,Adelaide by 45,0,2026-12-01 11:24
+2027,17146,2027-05-23,"Sun, 23",00:00,10,Marrara Oval,Gold Coast,Carlton,-10.9,0.381,Carlton by 11,0,2026-12-01 11:24
+2027,17147,2027-05-27,"Thu, 27",00:00,11,Docklands,Footscray,Sydney,0.7,0.523,Footscray by 1,0,2026-12-01 11:24
+2027,17148,2027-05-28,"Fri, 28",00:00,11,Kardinia Park,Geelong,Melbourne,23.8,0.759,Geelong by 24,0,2026-12-01 11:24
+2027,17149,2027-05-29,"Sat, 29",00:00,11,York Park,Hawthorn,St Kilda,35.1,0.835,Hawthorn by 35,0,2026-12-01 11:24
+2027,17150,2027-05-29,"Sat, 29",00:00,11,ENGIE Stadium,GWS,Essendon,33,0.822,GWS by 33,0,2026-12-01 11:24
+2027,17151,2027-05-29,"Sat, 29",00:00,11,Adelaide Oval,Port Adelaide,Collingwood,-12.2,0.367,Collingwood by 12,0,2026-12-01 11:24
+2027,17152,2027-05-30,"Sun, 30",00:00,11,Hands Oval,North Melbourne,West Coast,26.3,0.777,North Melbourne by 26,0,2026-12-01 11:24
+2027,17153,2027-05-30,"Sun, 30",00:00,11,Docklands,Carlton,Fremantle,-5.4,0.446,Fremantle by 5,0,2026-12-01 11:24
+2027,17154,2027-06-03,"Thu, 03",00:00,12,Docklands,Footscray,Melbourne,14.5,0.679,Footscray by 14,0,2026-12-01 11:24
+2027,17155,2027-06-04,"Fri, 04",00:00,12,M.C.G.,Collingwood,Hawthorn,-10.2,0.389,Hawthorn by 10,0,2026-12-01 11:24
+2027,17156,2027-06-05,"Sat, 05",00:00,12,M.C.G.,Richmond,Adelaide,-43.3,0.133,Adelaide by 43,0,2026-12-01 11:24
+2027,17157,2027-06-05,"Sat, 05",00:00,12,Gabba,Brisbane Lions,Gold Coast,41.7,0.872,Brisbane Lions by 42,0,2026-12-01 11:24
+2027,17158,2027-06-05,"Sat, 05",00:00,12,Perth Stadium,North Melbourne,Fremantle,-50.9,0.095,Fremantle by 51,0,2026-12-01 11:24
+2027,17159,2027-06-06,"Sun, 06",00:00,12,Docklands,Essendon,St Kilda,-30.2,0.212,St Kilda by 30,0,2026-12-01 11:24
+2027,17160,2027-06-06,"Sun, 06",00:00,12,Perth Stadium,West Coast,Carlton,-43.3,0.133,Carlton by 43,0,2026-12-01 11:24
+2027,17161,2027-06-10,"Thu, 10",00:00,13,Adelaide Oval,Adelaide,Hawthorn,5.9,0.587,Adelaide by 6,0,2026-12-01 11:24
+2027,17162,2027-06-11,"Fri, 11",00:00,13,Kardinia Park,Geelong,Brisbane Lions,6.9,0.599,Geelong by 7,0,2026-12-01 11:24
+2027,17163,2027-06-12,"Sat, 12",00:00,13,People First Stadium,Gold Coast,Port Adelaide,13.8,0.673,Gold Coast by 14,0,2026-12-01 11:24
+2027,17164,2027-06-12,"Sat, 12",00:00,13,Docklands,Richmond,GWS,-28.7,0.222,GWS by 29,0,2026-12-01 11:24
+2027,17165,2027-06-12,"Sat, 12",00:00,13,Perth Stadium,West Coast,Footscray,-42.9,0.135,Footscray by 43,0,2026-12-01 11:24
+2027,17166,2027-06-13,"Sun, 13",00:00,13,S.C.G.,Sydney,St Kilda,42.3,0.875,Sydney by 42,0,2026-12-01 11:24
+2027,17167,2027-06-13,"Sun, 13",00:00,13,M.C.G.,Carlton,Essendon,47.3,0.9,Carlton by 47,0,2026-12-01 11:24
+2027,17168,2027-06-14,"Mon, 14",00:00,13,M.C.G.,Melbourne,Collingwood,-0.5,0.507,Melbourne by 0,0,2026-12-01 11:24
+2027,17169,2027-06-17,"Thu, 17",00:00,14,M.C.G.,Hawthorn,Fremantle,-1.3,0.497,Fremantle by 1,0,2026-12-01 11:24
+2027,17170,2027-06-18,"Fri, 18",00:00,14,Docklands,Footscray,Geelong,5.8,0.586,Footscray by 6,0,2026-12-01 11:24
+2027,17171,2027-06-19,"Sat, 19",00:00,14,Adelaide Oval,Port Adelaide,Sydney,-26.8,0.236,Sydney by 27,0,2026-12-01 11:24
+2027,17172,2027-06-19,"Sat, 19",00:00,14,Gabba,Brisbane Lions,Richmond,61.6,0.963,Brisbane Lions by 62,0,2026-12-01 11:24
+2027,17173,2027-06-19,"Sat, 19",00:00,14,Docklands,Essendon,North Melbourne,-22.6,0.269,North Melbourne by 23,0,2026-12-01 11:24
+2027,17174,2027-06-20,"Sun, 20",00:00,14,Adelaide Oval,Adelaide,Melbourne,15.4,0.688,Adelaide by 15,0,2026-12-01 11:24
+2027,17175,2027-06-20,"Sun, 20",00:00,14,ENGIE Stadium,GWS,Gold Coast,7.8,0.609,GWS by 8,0,2026-12-01 11:24
+2027,17176,2027-06-24,"Thu, 24",00:00,15,Perth Stadium,Fremantle,Geelong,16.7,0.7,Fremantle by 17,0,2026-12-01 11:24
+2027,17177,2027-06-25,"Fri, 25",00:00,15,S.C.G.,Sydney,Brisbane Lions,8.3,0.615,Sydney by 8,0,2026-12-01 11:24
+2027,17178,2027-06-26,"Sat, 26",00:00,15,M.C.G.,Richmond,West Coast,13.6,0.671,Richmond by 14,0,2026-12-01 11:24
+2027,17179,2027-06-26,"Sat, 26",00:00,15,Adelaide Oval,Adelaide,North Melbourne,41,0.868,Adelaide by 41,0,2026-12-01 11:24
+2027,17180,2027-06-26,"Sat, 26",00:00,15,People First Stadium,Gold Coast,Collingwood,-5.3,0.447,Collingwood by 5,0,2026-12-01 11:24
+2027,17181,2027-06-27,"Sun, 27",00:00,15,Docklands,St Kilda,Carlton,-18.7,0.302,Carlton by 19,0,2026-12-01 11:24
+2027,17182,2027-06-27,"Sun, 27",00:00,15,Corroboree Group Oval Manuka,GWS,Port Adelaide,13.7,0.672,GWS by 14,0,2026-12-01 11:24
+2027,17183,2027-07-01,"Thu, 01",00:00,16,Gabba,Brisbane Lions,Fremantle,13.3,0.668,Brisbane Lions by 13,0,2026-12-01 11:24
+2027,17184,2027-07-02,"Fri, 02",00:00,16,S.C.G.,Sydney,Melbourne,25.6,0.772,Sydney by 26,0,2026-12-01 11:24
+2027,17185,2027-07-02,"Fri, 02",00:00,16,Perth Stadium,West Coast,Adelaide,-46.6,0.116,Adelaide by 47,0,2026-12-01 11:24
+2027,17186,2027-07-03,"Sat, 03",00:00,16,Adelaide Oval,Port Adelaide,Hawthorn,-25.5,0.246,Hawthorn by 26,0,2026-12-01 11:24
+2027,17187,2027-07-03,"Sat, 03",00:00,16,Kardinia Park,Geelong,Gold Coast,40.1,0.863,Geelong by 40,0,2026-12-01 11:24
+2027,17188,2027-07-03,"Sat, 03",00:00,16,M.C.G.,Collingwood,GWS,21.4,0.74,Collingwood by 21,0,2026-12-01 11:24
+2027,17189,2027-07-03,"Sat, 03",00:00,16,Docklands,Carlton,North Melbourne,23.8,0.759,Carlton by 24,0,2026-12-01 11:24
+2027,17190,2027-07-04,"Sun, 04",00:00,16,Perth Stadium,Essendon,Richmond,-1.5,0.495,Richmond by 2,0,2026-12-01 11:24
+2027,17191,2027-07-04,"Sun, 04",00:00,16,Docklands,St Kilda,Footscray,-22.7,0.268,Footscray by 23,0,2026-12-01 11:24
+2027,17192,2027-07-05,"Mon, 05",00:00,17,M.C.G.,Collingwood,Brisbane Lions,-10.9,0.381,Brisbane Lions by 11,0,2026-12-01 11:24
+2027,17193,2027-07-05,"Mon, 05",00:00,17,People First Stadium,Gold Coast,Footscray,-12.8,0.36,Footscray by 13,0,2026-12-01 11:24
+2027,17194,2027-07-05,"Mon, 05",00:00,17,ENGIE Stadium,GWS,Carlton,-11.4,0.375,Carlton by 11,0,2026-12-01 11:24
+2027,17195,2027-07-05,"Mon, 05",00:00,17,M.C.G.,Hawthorn,Geelong,0.4,0.519,Hawthorn by 0,0,2026-12-01 11:24
+2027,17196,2027-07-05,"Mon, 05",00:00,17,Docklands,Melbourne,Port Adelaide,20,0.729,Melbourne by 20,0,2026-12-01 11:24
+2027,17197,2027-07-05,"Mon, 05",00:00,17,Docklands,North Melbourne,Sydney,-27.5,0.231,Sydney by 28,0,2026-12-01 11:24
+2027,17198,2027-07-05,"Mon, 05",00:00,17,Adelaide Oval,Adelaide,St Kilda,34.1,0.829,Adelaide by 34,0,2026-12-01 11:24
+2027,17199,2027-07-05,"Mon, 05",00:00,17,Perth Stadium,Fremantle,Richmond,59.8,0.956,Fremantle by 60,0,2026-12-01 11:24
+2027,17200,2027-07-05,"Mon, 05",00:00,17,Perth Stadium,West Coast,Essendon,3.4,0.556,West Coast by 3,0,2026-12-01 11:24
+2027,17201,2027-07-12,"Mon, 12",00:00,18,Gabba,Brisbane Lions,North Melbourne,53.7,0.93,Brisbane Lions by 54,0,2026-12-01 11:24
+2027,17202,2027-07-12,"Mon, 12",00:00,18,M.C.G.,Carlton,Melbourne,4,0.564,Carlton by 4,0,2026-12-01 11:24
+2027,17203,2027-07-12,"Mon, 12",00:00,18,M.C.G.,Collingwood,Geelong,-8.6,0.407,Geelong by 9,0,2026-12-01 11:24
+2027,17204,2027-07-12,"Mon, 12",00:00,18,Docklands,Essendon,GWS,-23.3,0.263,GWS by 23,0,2026-12-01 11:24
+2027,17205,2027-07-12,"Mon, 12",00:00,18,York Park,Hawthorn,Gold Coast,36.2,0.841,Hawthorn by 36,0,2026-12-01 11:24
+2027,17206,2027-07-12,"Mon, 12",00:00,18,M.C.G.,Richmond,St Kilda,-18.1,0.308,St Kilda by 18,0,2026-12-01 11:24
+2027,17207,2027-07-12,"Mon, 12",00:00,18,S.C.G.,Sydney,West Coast,63.1,0.969,Sydney by 63,0,2026-12-01 11:24
+2027,17208,2027-07-12,"Mon, 12",00:00,18,Docklands,Footscray,Adelaide,6.8,0.597,Footscray by 7,0,2026-12-01 11:24
+2027,17209,2027-07-12,"Mon, 12",00:00,18,Adelaide Oval,Port Adelaide,Fremantle,-31.4,0.204,Fremantle by 31,0,2026-12-01 11:24
+2027,17210,2027-07-19,"Mon, 19",00:00,19,M.C.G.,Essendon,Collingwood,-44.4,0.127,Collingwood by 44,0,2026-12-01 11:24
+2027,17211,2027-07-19,"Mon, 19",00:00,19,Kardinia Park,Geelong,Carlton,22.3,0.747,Geelong by 22,0,2026-12-01 11:24
+2027,17212,2027-07-19,"Mon, 19",00:00,19,People First Stadium,Gold Coast,St Kilda,8.3,0.615,Gold Coast by 8,0,2026-12-01 11:24
+2027,17213,2027-07-19,"Mon, 19",00:00,19,ENGIE Stadium,GWS,Melbourne,-4,0.463,Melbourne by 4,0,2026-12-01 11:24
+2027,17214,2027-07-19,"Mon, 19",00:00,19,Docklands,North Melbourne,Hawthorn,-24.2,0.256,Hawthorn by 24,0,2026-12-01 11:24
+2027,17215,2027-07-19,"Mon, 19",00:00,19,M.C.G.,Richmond,Sydney,-48,0.109,Sydney by 48,0,2026-12-01 11:24
+2027,17216,2027-07-19,"Mon, 19",00:00,19,Docklands,Footscray,Brisbane Lions,-0.8,0.503,Footscray by 1,0,2026-12-01 11:24
+2027,17217,2027-07-19,"Mon, 19",00:00,19,Adelaide Oval,Adelaide,Port Adelaide,31.1,0.81,Adelaide by 31,0,2026-12-01 11:24
+2027,17218,2027-07-19,"Mon, 19",00:00,19,Perth Stadium,West Coast,Fremantle,-60.3,0.053,Fremantle by 60,0,2026-12-01 11:24
+2027,17219,2027-07-26,"Mon, 26",00:00,20,Gabba,Brisbane Lions,Essendon,60.8,0.96,Brisbane Lions by 61,0,2026-12-01 11:24
+2027,17220,2027-07-26,"Mon, 26",00:00,20,Docklands,Carlton,Adelaide,3,0.552,Carlton by 3,0,2026-12-01 11:24
+2027,17221,2027-07-26,"Mon, 26",00:00,20,M.C.G.,Melbourne,Hawthorn,-9.7,0.394,Hawthorn by 10,0,2026-12-01 11:24
+2027,17222,2027-07-26,"Mon, 26",00:00,20,Docklands,North Melbourne,Richmond,26.1,0.776,North Melbourne by 26,0,2026-12-01 11:24
+2027,17223,2027-07-26,"Mon, 26",00:00,20,Docklands,St Kilda,Geelong,-15.4,0.334,Geelong by 15,0,2026-12-01 11:24
+2027,17224,2027-07-26,"Mon, 26",00:00,20,S.C.G.,Sydney,Gold Coast,42.9,0.878,Sydney by 43,0,2026-12-01 11:24
+2027,17225,2027-07-26,"Mon, 26",00:00,20,Eureka Stadium,Footscray,GWS,22.5,0.749,Footscray by 22,0,2026-12-01 11:24
+2027,17226,2027-07-26,"Mon, 26",00:00,20,Adelaide Oval,Port Adelaide,West Coast,32.5,0.819,Port Adelaide by 32,0,2026-12-01 11:24
+2027,17227,2027-07-26,"Mon, 26",00:00,20,Perth Stadium,Fremantle,Collingwood,30.5,0.806,Fremantle by 30,0,2026-12-01 11:24
+2027,17228,2027-08-02,"Mon, 02",00:00,21,M.C.G.,Collingwood,Carlton,-6.4,0.433,Carlton by 6,0,2026-12-01 11:24
+2027,17229,2027-08-02,"Mon, 02",00:00,21,Docklands,Essendon,Footscray,-51.5,0.092,Footscray by 52,0,2026-12-01 11:24
+2027,17230,2027-08-02,"Mon, 02",00:00,21,Kardinia Park,Geelong,Port Adelaide,45.4,0.891,Geelong by 45,0,2026-12-01 11:24
+2027,17231,2027-08-02,"Mon, 02",00:00,21,People First Stadium,Gold Coast,Fremantle,-21.7,0.276,Fremantle by 22,0,2026-12-01 11:24
+2027,17232,2027-08-02,"Mon, 02",00:00,21,ENGIE Stadium,GWS,North Melbourne,15.8,0.692,GWS by 16,0,2026-12-01 11:24
+2027,17233,2027-08-02,"Mon, 02",00:00,21,York Park,Hawthorn,Sydney,9.9,0.632,Hawthorn by 10,0,2026-12-01 11:24
+2027,17234,2027-08-02,"Mon, 02",00:00,21,Docklands,St Kilda,Brisbane Lions,-22.8,0.267,Brisbane Lions by 23,0,2026-12-01 11:24
+2027,17235,2027-08-02,"Mon, 02",00:00,21,Adelaide Oval,Adelaide,Richmond,56.7,0.943,Adelaide by 57,0,2026-12-01 11:24
+2027,17236,2027-08-02,"Mon, 02",00:00,21,Perth Stadium,West Coast,Melbourne,-35.9,0.175,Melbourne by 36,0,2026-12-01 11:24
+2027,17237,2027-08-09,"Mon, 09",00:00,22,Gabba,Brisbane Lions,Geelong,15.6,0.69,Brisbane Lions by 16,0,2026-12-01 11:24
+2027,17238,2027-08-09,"Mon, 09",00:00,22,M.C.G.,Collingwood,Adelaide,-1.9,0.489,Adelaide by 2,0,2026-12-01 11:24
+2027,17239,2027-08-09,"Mon, 09",00:00,22,M.C.G.,Melbourne,Footscray,0,0.514,Melbourne by 0,0,2026-12-01 11:24
+2027,17240,2027-08-09,"Mon, 09",00:00,22,Docklands,North Melbourne,Gold Coast,0.9,0.525,North Melbourne by 1,0,2026-12-01 11:24
+2027,17241,2027-08-09,"Mon, 09",00:00,22,M.C.G.,Richmond,Hawthorn,-51.3,0.093,Hawthorn by 51,0,2026-12-01 11:24
+2027,17242,2027-08-09,"Mon, 09",00:00,22,Docklands,St Kilda,West Coast,37.4,0.848,St Kilda by 37,0,2026-12-01 11:24
+2027,17243,2027-08-09,"Mon, 09",00:00,22,S.C.G.,Sydney,Carlton,17.8,0.71,Sydney by 18,0,2026-12-01 11:24
+2027,17244,2027-08-09,"Mon, 09",00:00,22,Adelaide Oval,Port Adelaide,Essendon,28.7,0.794,Port Adelaide by 29,0,2026-12-01 11:24
+2027,17245,2027-08-09,"Mon, 09",00:00,22,Perth Stadium,Fremantle,GWS,43.5,0.881,Fremantle by 44,0,2026-12-01 11:24
+2027,17246,2027-08-16,"Mon, 16",00:00,23,M.C.G.,Carlton,Port Adelaide,38.6,0.855,Carlton by 39,0,2026-12-01 11:24
+2027,17247,2027-08-16,"Mon, 16",00:00,23,Docklands,Collingwood,St Kilda,3.9,0.563,Collingwood by 4,0,2026-12-01 11:24
+2027,17248,2027-08-16,"Mon, 16",00:00,23,Kardinia Park,Geelong,Essendon,57.9,0.948,Geelong by 58,0,2026-12-01 11:24
+2027,17249,2027-08-16,"Mon, 16",00:00,23,People First Stadium,Gold Coast,Brisbane Lions,-19.9,0.292,Brisbane Lions by 20,0,2026-12-01 11:24
+2027,17250,2027-08-16,"Mon, 16",00:00,23,ENGIE Stadium,GWS,Sydney,-15.5,0.333,Sydney by 16,0,2026-12-01 11:24
+2027,17251,2027-08-16,"Mon, 16",00:00,23,Docklands,North Melbourne,Melbourne,-12.6,0.362,Melbourne by 13,0,2026-12-01 11:24
+2027,17252,2027-08-16,"Mon, 16",00:00,23,Docklands,Footscray,Richmond,52.8,0.926,Footscray by 53,0,2026-12-01 11:24
+2027,17253,2027-08-16,"Mon, 16",00:00,23,Adelaide Oval,Adelaide,Fremantle,0.1,0.515,Adelaide by 0,0,2026-12-01 11:24
+2027,17254,2027-08-16,"Mon, 16",00:00,23,Perth Stadium,West Coast,Hawthorn,-46.4,0.117,Hawthorn by 46,0,2026-12-01 11:24
+2027,17255,2027-08-23,"Mon, 23",00:00,24,Docklands,Carlton,GWS,22.4,0.748,Carlton by 22,0,2026-12-01 11:24
+2027,17256,2027-08-23,"Mon, 23",00:00,24,Docklands,Essendon,West Coast,7.1,0.601,Essendon by 7,0,2026-12-01 11:24
+2027,17257,2027-08-23,"Mon, 23",00:00,24,Kardinia Park,Geelong,Adelaide,14,0.675,Geelong by 14,0,2026-12-01 11:24
+2027,17258,2027-08-23,"Mon, 23",00:00,24,M.C.G.,Hawthorn,Footscray,8.2,0.613,Hawthorn by 8,0,2026-12-01 11:24
+2027,17259,2027-08-23,"Mon, 23",00:00,24,M.C.G.,Melbourne,Brisbane Lions,-10.5,0.385,Brisbane Lions by 10,0,2026-12-01 11:24
+2027,17260,2027-08-23,"Mon, 23",00:00,24,M.C.G.,Richmond,Collingwood,-42.5,0.137,Collingwood by 42,0,2026-12-01 11:24
+2027,17261,2027-08-23,"Mon, 23",00:00,24,Docklands,St Kilda,North Melbourne,4.9,0.575,St Kilda by 5,0,2026-12-01 11:24
+2027,17262,2027-08-23,"Mon, 23",00:00,24,Adelaide Oval,Port Adelaide,Gold Coast,2.9,0.55,Port Adelaide by 3,0,2026-12-01 11:24
+2027,17263,2027-08-23,"Mon, 23",00:00,24,Perth Stadium,Fremantle,Sydney,12.9,0.664,Fremantle by 13,0,2026-12-01 11:24

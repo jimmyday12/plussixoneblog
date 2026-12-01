@@ -1,2 +1,208 @@
 Season,round,Date,Home.Team,Away.Team,Probability,Prediction
-2026,29,2026-09-26,Fremantle,Brisbane Lions,0.512,-0.1
+2027,1,2027-03-17,Sydney,Geelong,0.665,13
+2027,1,2027-03-18,Fremantle,Footscray,0.726,19.7
+2027,1,2027-03-19,Hawthorn,Brisbane Lions,0.486,-2.2
+2027,1,2027-03-20,Richmond,Carlton,0.108,-48.2
+2027,1,2027-03-20,Adelaide,GWS,0.812,31.4
+2027,1,2027-03-20,St Kilda,Collingwood,0.264,-23.2
+2027,1,2027-03-21,North Melbourne,Port Adelaide,0.604,7.4
+2027,1,2027-03-21,Melbourne,Essendon,0.877,42.7
+2027,1,2027-03-21,West Coast,Gold Coast,0.29,-20.1
+2027,2,2027-03-25,Brisbane Lions,Collingwood,0.79,28.1
+2027,2,2027-03-26,North Melbourne,Carlton,0.242,-26
+2027,2,2027-03-26,Fremantle,Adelaide,0.705,17.3
+2027,2,2027-03-27,GWS,West Coast,0.817,32.2
+2027,2,2027-03-27,Gold Coast,Richmond,0.762,24.2
+2027,2,2027-03-27,Port Adelaide,Melbourne,0.346,-14.2
+2027,2,2027-03-28,Essendon,Sydney,0.099,-50
+2027,2,2027-03-28,Footscray,St Kilda,0.729,20
+2027,2,2027-03-29,Geelong,Hawthorn,0.484,-2.3
+2027,3,2027-04-01,Collingwood,Fremantle,0.393,-9.8
+2027,3,2027-04-02,Sydney,GWS,0.845,36.8
+2027,3,2027-04-02,Carlton,Brisbane Lions,0.46,-4.2
+2027,3,2027-04-03,St Kilda,Melbourne,0.447,-5.3
+2027,3,2027-04-03,Adelaide,Footscray,0.625,9.2
+2027,3,2027-04-03,Hawthorn,Essendon,0.914,50.2
+2027,3,2027-04-04,Geelong,Richmond,0.949,58.2
+2027,3,2027-04-04,Gold Coast,North Melbourne,0.598,6.9
+2027,3,2027-04-04,West Coast,Port Adelaide,0.384,-10.6
+2027,4,2027-04-08,Adelaide,Brisbane Lions,0.577,5.1
+2027,4,2027-04-09,Sydney,Collingwood,0.647,11.3
+2027,4,2027-04-10,Gold Coast,GWS,0.472,-3.3
+2027,4,2027-04-10,Carlton,Melbourne,0.563,3.9
+2027,4,2027-04-10,Richmond,West Coast,0.555,3.3
+2027,4,2027-04-10,Fremantle,Hawthorn,0.567,4.3
+2027,4,2027-04-11,Essendon,North Melbourne,0.252,-24.7
+2027,4,2027-04-11,St Kilda,Geelong,0.234,-27.1
+2027,4,2027-04-11,Port Adelaide,Footscray,0.275,-21.8
+2027,5,2027-04-15,Carlton,Collingwood,0.568,4.3
+2027,5,2027-04-16,Melbourne,Sydney,0.434,-6.3
+2027,5,2027-04-16,Fremantle,West Coast,0.946,57.4
+2027,5,2027-04-17,Adelaide,Gold Coast,0.839,35.8
+2027,5,2027-04-17,Richmond,North Melbourne,0.386,-10.4
+2027,5,2027-04-17,Footscray,Hawthorn,0.551,3
+2027,5,2027-04-18,Essendon,Geelong,0.092,-51.5
+2027,5,2027-04-18,St Kilda,Port Adelaide,0.674,13.9
+2027,5,2027-04-18,Brisbane Lions,GWS,0.878,42.9
+2027,6,2027-04-22,Gold Coast,Hawthorn,0.288,-20.3
+2027,6,2027-04-23,Sydney,Adelaide,0.689,15.5
+2027,6,2027-04-24,Brisbane Lions,West Coast,0.97,63.3
+2027,6,2027-04-24,Geelong,North Melbourne,0.881,43.5
+2027,6,2027-04-24,Melbourne,Richmond,0.864,40.2
+2027,6,2027-04-24,Port Adelaide,Carlton,0.281,-21.1
+2027,6,2027-04-25,GWS,Footscray,0.318,-17
+2027,6,2027-04-25,Collingwood,Essendon,0.871,41.5
+2027,6,2027-04-25,Fremantle,St Kilda,0.879,43.1
+2027,7,2027-04-29,Brisbane Lions,Sydney,0.661,12.6
+2027,7,2027-04-30,Hawthorn,Carlton,0.542,2.2
+2027,7,2027-05-01,Melbourne,Adelaide,0.397,-9.5
+2027,7,2027-05-01,Essendon,Fremantle,0.089,-52.1
+2027,7,2027-05-01,GWS,Geelong,0.249,-25.1
+2027,7,2027-05-01,West Coast,Collingwood,0.188,-33.8
+2027,7,2027-05-02,Footscray,Gold Coast,0.787,27.7
+2027,7,2027-05-02,Richmond,Port Adelaide,0.305,-18.4
+2027,7,2027-05-02,North Melbourne,St Kilda,0.424,-7.2
+2027,8,2027-05-06,Carlton,Geelong,0.479,-2.7
+2027,8,2027-05-07,Collingwood,Footscray,0.326,-16.2
+2027,8,2027-05-07,Port Adelaide,Adelaide,0.19,-33.5
+2027,8,2027-05-08,Gold Coast,Essendon,0.815,31.9
+2027,8,2027-05-08,St Kilda,Richmond,0.827,33.8
+2027,8,2027-05-08,Sydney,North Melbourne,0.895,46.2
+2027,8,2027-05-09,Hawthorn,GWS,0.808,30.8
+2027,8,2027-05-09,Melbourne,West Coast,0.931,54
+2027,8,2027-05-09,Fremantle,Brisbane Lions,0.642,10.8
+2027,9,2027-05-13,Adelaide,Geelong,0.582,5.5
+2027,9,2027-05-14,Richmond,Essendon,0.521,0.6
+2027,9,2027-05-15,GWS,Fremantle,0.23,-27.6
+2027,9,2027-05-15,Melbourne,Gold Coast,0.773,25.7
+2027,9,2027-05-15,West Coast,Sydney,0.1,-49.8
+2027,9,2027-05-15,Hawthorn,Port Adelaide,0.816,32
+2027,9,2027-05-16,Brisbane Lions,St Kilda,0.887,44.6
+2027,9,2027-05-16,Carlton,Footscray,0.586,5.8
+2027,9,2027-05-16,North Melbourne,Collingwood,0.357,-13.1
+2027,10,2027-05-20,Fremantle,Melbourne,0.798,29.3
+2027,10,2027-05-21,Sydney,Hawthorn,0.712,18.1
+2027,10,2027-05-22,Port Adelaide,Brisbane Lions,0.232,-27.4
+2027,10,2027-05-22,Geelong,West Coast,0.965,62.1
+2027,10,2027-05-22,Footscray,North Melbourne,0.785,27.4
+2027,10,2027-05-22,Collingwood,Richmond,0.861,39.7
+2027,10,2027-05-23,St Kilda,GWS,0.577,5.1
+2027,10,2027-05-23,Essendon,Adelaide,0.126,-44.6
+2027,10,2027-05-23,Gold Coast,Carlton,0.381,-10.9
+2027,11,2027-05-27,Footscray,Sydney,0.523,0.7
+2027,11,2027-05-28,Geelong,Melbourne,0.759,23.8
+2027,11,2027-05-29,Hawthorn,St Kilda,0.835,35.1
+2027,11,2027-05-29,GWS,Essendon,0.822,33
+2027,11,2027-05-29,Port Adelaide,Collingwood,0.367,-12.2
+2027,11,2027-05-30,North Melbourne,West Coast,0.777,26.3
+2027,11,2027-05-30,Carlton,Fremantle,0.446,-5.4
+2027,12,2027-06-03,Footscray,Melbourne,0.679,14.5
+2027,12,2027-06-04,Collingwood,Hawthorn,0.389,-10.2
+2027,12,2027-06-05,Richmond,Adelaide,0.133,-43.3
+2027,12,2027-06-05,Brisbane Lions,Gold Coast,0.872,41.7
+2027,12,2027-06-05,North Melbourne,Fremantle,0.095,-50.9
+2027,12,2027-06-06,Essendon,St Kilda,0.212,-30.2
+2027,12,2027-06-06,West Coast,Carlton,0.133,-43.3
+2027,13,2027-06-10,Adelaide,Hawthorn,0.587,5.9
+2027,13,2027-06-11,Geelong,Brisbane Lions,0.599,6.9
+2027,13,2027-06-12,Gold Coast,Port Adelaide,0.673,13.8
+2027,13,2027-06-12,Richmond,GWS,0.222,-28.7
+2027,13,2027-06-12,West Coast,Footscray,0.135,-42.9
+2027,13,2027-06-13,Sydney,St Kilda,0.875,42.3
+2027,13,2027-06-13,Carlton,Essendon,0.9,47.3
+2027,13,2027-06-14,Melbourne,Collingwood,0.507,-0.5
+2027,14,2027-06-17,Hawthorn,Fremantle,0.497,-1.3
+2027,14,2027-06-18,Footscray,Geelong,0.586,5.8
+2027,14,2027-06-19,Port Adelaide,Sydney,0.236,-26.8
+2027,14,2027-06-19,Brisbane Lions,Richmond,0.963,61.6
+2027,14,2027-06-19,Essendon,North Melbourne,0.269,-22.6
+2027,14,2027-06-20,Adelaide,Melbourne,0.688,15.4
+2027,14,2027-06-20,GWS,Gold Coast,0.609,7.8
+2027,15,2027-06-24,Fremantle,Geelong,0.7,16.7
+2027,15,2027-06-25,Sydney,Brisbane Lions,0.615,8.3
+2027,15,2027-06-26,Richmond,West Coast,0.671,13.6
+2027,15,2027-06-26,Adelaide,North Melbourne,0.868,41
+2027,15,2027-06-26,Gold Coast,Collingwood,0.447,-5.3
+2027,15,2027-06-27,St Kilda,Carlton,0.302,-18.7
+2027,15,2027-06-27,GWS,Port Adelaide,0.672,13.7
+2027,16,2027-07-01,Brisbane Lions,Fremantle,0.668,13.3
+2027,16,2027-07-02,Sydney,Melbourne,0.772,25.6
+2027,16,2027-07-02,West Coast,Adelaide,0.116,-46.6
+2027,16,2027-07-03,Port Adelaide,Hawthorn,0.246,-25.5
+2027,16,2027-07-03,Geelong,Gold Coast,0.863,40.1
+2027,16,2027-07-03,Collingwood,GWS,0.74,21.4
+2027,16,2027-07-03,Carlton,North Melbourne,0.759,23.8
+2027,16,2027-07-04,Essendon,Richmond,0.495,-1.5
+2027,16,2027-07-04,St Kilda,Footscray,0.268,-22.7
+2027,17,2027-07-05,Collingwood,Brisbane Lions,0.381,-10.9
+2027,17,2027-07-05,Gold Coast,Footscray,0.36,-12.8
+2027,17,2027-07-05,GWS,Carlton,0.375,-11.4
+2027,17,2027-07-05,Hawthorn,Geelong,0.519,0.4
+2027,17,2027-07-05,Melbourne,Port Adelaide,0.729,20
+2027,17,2027-07-05,North Melbourne,Sydney,0.231,-27.5
+2027,17,2027-07-05,Adelaide,St Kilda,0.829,34.1
+2027,17,2027-07-05,Fremantle,Richmond,0.956,59.8
+2027,17,2027-07-05,West Coast,Essendon,0.556,3.4
+2027,18,2027-07-12,Brisbane Lions,North Melbourne,0.93,53.7
+2027,18,2027-07-12,Carlton,Melbourne,0.564,4
+2027,18,2027-07-12,Collingwood,Geelong,0.407,-8.6
+2027,18,2027-07-12,Essendon,GWS,0.263,-23.3
+2027,18,2027-07-12,Hawthorn,Gold Coast,0.841,36.2
+2027,18,2027-07-12,Richmond,St Kilda,0.308,-18.1
+2027,18,2027-07-12,Sydney,West Coast,0.969,63.1
+2027,18,2027-07-12,Footscray,Adelaide,0.597,6.8
+2027,18,2027-07-12,Port Adelaide,Fremantle,0.204,-31.4
+2027,19,2027-07-19,Essendon,Collingwood,0.127,-44.4
+2027,19,2027-07-19,Geelong,Carlton,0.747,22.3
+2027,19,2027-07-19,Gold Coast,St Kilda,0.615,8.3
+2027,19,2027-07-19,GWS,Melbourne,0.463,-4
+2027,19,2027-07-19,North Melbourne,Hawthorn,0.256,-24.2
+2027,19,2027-07-19,Richmond,Sydney,0.109,-48
+2027,19,2027-07-19,Footscray,Brisbane Lions,0.503,-0.8
+2027,19,2027-07-19,Adelaide,Port Adelaide,0.81,31.1
+2027,19,2027-07-19,West Coast,Fremantle,0.053,-60.3
+2027,20,2027-07-26,Brisbane Lions,Essendon,0.96,60.8
+2027,20,2027-07-26,Carlton,Adelaide,0.552,3
+2027,20,2027-07-26,Melbourne,Hawthorn,0.394,-9.7
+2027,20,2027-07-26,North Melbourne,Richmond,0.776,26.1
+2027,20,2027-07-26,St Kilda,Geelong,0.334,-15.4
+2027,20,2027-07-26,Sydney,Gold Coast,0.878,42.9
+2027,20,2027-07-26,Footscray,GWS,0.749,22.5
+2027,20,2027-07-26,Port Adelaide,West Coast,0.819,32.5
+2027,20,2027-07-26,Fremantle,Collingwood,0.806,30.5
+2027,21,2027-08-02,Collingwood,Carlton,0.433,-6.4
+2027,21,2027-08-02,Essendon,Footscray,0.092,-51.5
+2027,21,2027-08-02,Geelong,Port Adelaide,0.891,45.4
+2027,21,2027-08-02,Gold Coast,Fremantle,0.276,-21.7
+2027,21,2027-08-02,GWS,North Melbourne,0.692,15.8
+2027,21,2027-08-02,Hawthorn,Sydney,0.632,9.9
+2027,21,2027-08-02,St Kilda,Brisbane Lions,0.267,-22.8
+2027,21,2027-08-02,Adelaide,Richmond,0.943,56.7
+2027,21,2027-08-02,West Coast,Melbourne,0.175,-35.9
+2027,22,2027-08-09,Brisbane Lions,Geelong,0.69,15.6
+2027,22,2027-08-09,Collingwood,Adelaide,0.489,-1.9
+2027,22,2027-08-09,Melbourne,Footscray,0.514,0
+2027,22,2027-08-09,North Melbourne,Gold Coast,0.525,0.9
+2027,22,2027-08-09,Richmond,Hawthorn,0.093,-51.3
+2027,22,2027-08-09,St Kilda,West Coast,0.848,37.4
+2027,22,2027-08-09,Sydney,Carlton,0.71,17.8
+2027,22,2027-08-09,Port Adelaide,Essendon,0.794,28.7
+2027,22,2027-08-09,Fremantle,GWS,0.881,43.5
+2027,23,2027-08-16,Carlton,Port Adelaide,0.855,38.6
+2027,23,2027-08-16,Collingwood,St Kilda,0.563,3.9
+2027,23,2027-08-16,Geelong,Essendon,0.948,57.9
+2027,23,2027-08-16,Gold Coast,Brisbane Lions,0.292,-19.9
+2027,23,2027-08-16,GWS,Sydney,0.333,-15.5
+2027,23,2027-08-16,North Melbourne,Melbourne,0.362,-12.6
+2027,23,2027-08-16,Footscray,Richmond,0.926,52.8
+2027,23,2027-08-16,Adelaide,Fremantle,0.515,0.1
+2027,23,2027-08-16,West Coast,Hawthorn,0.117,-46.4
+2027,24,2027-08-23,Carlton,GWS,0.748,22.4
+2027,24,2027-08-23,Essendon,West Coast,0.601,7.1
+2027,24,2027-08-23,Geelong,Adelaide,0.675,14
+2027,24,2027-08-23,Hawthorn,Footscray,0.613,8.2
+2027,24,2027-08-23,Melbourne,Brisbane Lions,0.385,-10.5
+2027,24,2027-08-23,Richmond,Collingwood,0.137,-42.5
+2027,24,2027-08-23,St Kilda,North Melbourne,0.575,4.9
+2027,24,2027-08-23,Port Adelaide,Gold Coast,0.55,2.9
+2027,24,2027-08-23,Fremantle,Sydney,0.664,12.9
