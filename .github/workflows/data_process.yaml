@@ -10,18 +10,33 @@ on:
       
 jobs:
   update-data:
-    runs-on: macOS-latest
+    runs-on: ubuntu-latest
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
       - uses: r-lib/actions/setup-pandoc@v2
       - name: Install packages
-        run: |
-          install.packages(c("devtools", "tidyverse", "pacman", "here", "fst", "blogdown", "lubridate", "reactable", "htmltools", "elo", "cli", "tibbletime", "testthat"))
-          devtools::install_github("jimmyday12/fitzRoy", force = TRUE)
-        shell: Rscript {0}
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::devtools
+            any::tidyverse
+            any::pacman
+            any::here
+            any::fst
+            any::blogdown
+            any::lubridate
+            any::reactable
+            any::htmltools
+            any::elo
+            any::cli
+            any::tibbletime
+            any::testthat
+            github::jimmyday12/fitzRoy
       - name: Get data
         run: Rscript -e 'source(here::here("scripts", "weekly_data_process", "weekly_data_process.R"), echo = TRUE)'
       - name: Run data integrity tests

@@ -4,3 +4,6 @@
 .Ruserdata
 .DS_Store
 Thumbs.db
+# written by r-lib/actions/setup-r-dependencies in CI
+.github/pkg.lock
+.github/r-depends.rds
