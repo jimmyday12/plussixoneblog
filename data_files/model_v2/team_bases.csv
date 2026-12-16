@@ -1,0 +1,23 @@
+team,from,to,base_venue,state,base_lat,base_lon,base_tz
+Adelaide,1991,9999,Adelaide Oval,SA,-34.9156,138.5961,Australia/Adelaide
+Port Adelaide,1997,9999,Adelaide Oval,SA,-34.9156,138.5961,Australia/Adelaide
+Brisbane Lions,1987,1992,Carrara,QLD,-28.0063,153.3664,Australia/Brisbane
+Brisbane Lions,1993,9999,Gabba,QLD,-27.4858,153.0381,Australia/Brisbane
+Gold Coast,2011,9999,Carrara,QLD,-28.0063,153.3664,Australia/Brisbane
+Sydney,1897,1981,Lake Oval,VIC,-37.84,144.959,Australia/Melbourne
+Sydney,1982,9999,S.C.G.,NSW,-33.8917,151.2247,Australia/Sydney
+GWS,2012,9999,Sydney Showground,NSW,-33.8434,151.0674,Australia/Sydney
+West Coast,1987,9999,Perth Stadium,WA,-31.9512,115.889,Australia/Perth
+Fremantle,1995,9999,Perth Stadium,WA,-31.9512,115.889,Australia/Perth
+Geelong,1897,9999,Kardinia Park,VIC,-38.158,144.3546,Australia/Melbourne
+Carlton,1897,9999,M.C.G.,VIC,-37.82,144.9834,Australia/Melbourne
+Collingwood,1897,9999,M.C.G.,VIC,-37.82,144.9834,Australia/Melbourne
+Essendon,1897,9999,M.C.G.,VIC,-37.82,144.9834,Australia/Melbourne
+Fitzroy,1897,1996,M.C.G.,VIC,-37.82,144.9834,Australia/Melbourne
+Footscray,1925,9999,M.C.G.,VIC,-37.82,144.9834,Australia/Melbourne
+Hawthorn,1925,9999,M.C.G.,VIC,-37.82,144.9834,Australia/Melbourne
+Melbourne,1897,9999,M.C.G.,VIC,-37.82,144.9834,Australia/Melbourne
+North Melbourne,1925,9999,M.C.G.,VIC,-37.82,144.9834,Australia/Melbourne
+Richmond,1908,9999,M.C.G.,VIC,-37.82,144.9834,Australia/Melbourne
+St Kilda,1897,9999,M.C.G.,VIC,-37.82,144.9834,Australia/Melbourne
+University,1908,1914,M.C.G.,VIC,-37.82,144.9834,Australia/Melbourne
