@@ -1,0 +1,35 @@
+{
+  "config": "tails_gamma",
+  "base": "combined",
+  "fixed": {
+    "venue": "both",
+    "k": 0.09955086,
+    "carry": 0.60274159,
+    "expansion": 4.91690028,
+    "mu_alpha": 0.00144855,
+    "k_final": 1.53390753,
+    "hga": 0.49288959,
+    "b_km": 0.38504079,
+    "b_tz": 0.4899387,
+    "b_rest": -0.08685543,
+    "v_exp": 0.87030019,
+    "conv_team_w": 0.6479574,
+    "conv_team_alpha": 0.0281191,
+    "tail_mix": "gamma"
+  },
+  "tuned": {
+    "var_scale": 0.83745637,
+    "tail_shape": 60
+  },
+  "objective": "log_loss",
+  "objective_value": 0.56978343,
+  "start_objective": 0.57000245,
+  "log_loss": 0.56978343,
+  "score_rmse": 24.5352472,
+  "start_loss": 0.57000245,
+  "evals": 77,
+  "convergence": 0,
+  "message": "CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH",
+  "minutes": 0.91690158,
+  "seasons": [2000, 2016]
+}

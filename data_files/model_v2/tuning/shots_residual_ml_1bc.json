@@ -1,0 +1,23 @@
+{
+  "backbone": "p1b_coherent",
+  "xgboost": {
+    "best": {
+      "mtry": 17,
+      "trees": 593,
+      "min_n": 20,
+      "tree_depth": 1,
+      "learn_rate": 0.00137382,
+      "sample_size": 0.67241379
+    },
+    "cv_mae": 28.81149415,
+    "backbone_cv_mae": 28.82617117
+  },
+  "glmnet": {
+    "best": {
+      "penalty": 1,
+      "mixture": 0.67241379
+    },
+    "cv_mae": 28.80502244,
+    "backbone_cv_mae": 28.82617117
+  }
+}

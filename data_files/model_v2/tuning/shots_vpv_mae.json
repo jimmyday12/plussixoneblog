@@ -1,0 +1,38 @@
+{
+  "config": "vpv_mae",
+  "base": "combined",
+  "fixed": {
+    "venue": "both",
+    "k": 0.09955086,
+    "carry": 0.60274159,
+    "expansion": 4.91690028,
+    "mu_alpha": 0.00144855,
+    "var_scale": 0.83774089,
+    "k_final": 1.53390753,
+    "hga": 0.49288959,
+    "b_km": 0.38504079,
+    "b_tz": 0.4899387,
+    "b_rest": -0.08685543,
+    "v_exp": 0.87030019,
+    "conv_team_w": 0.6479574,
+    "conv_team_alpha": 0.0281191,
+    "vpv": "venue"
+  },
+  "tuned": {
+    "vpv_w": 0.68060865,
+    "vpv_n0": 60,
+    "vpv_decay": 0.72753023
+  },
+  "objective": "margin_mae",
+  "objective_value": 29.47389261,
+  "start_objective": 29.47762576,
+  "log_loss": 0.57000383,
+  "score_rmse": 24.52832404,
+  "score_logdens": 9.22579374,
+  "start_loss": null,
+  "evals": 162,
+  "convergence": 0,
+  "message": "CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH",
+  "minutes": 2.57598277,
+  "seasons": [2000, 2016]
+}

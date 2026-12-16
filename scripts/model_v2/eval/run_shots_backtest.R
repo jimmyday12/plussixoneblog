@@ -58,6 +58,8 @@ RUNS_1B <- list(
   vpv_state     = list(config = "vpv_state", seasons = P1B_ALL, label = "Combined + VPV per state"),
   vpv_venue_state = list(config = "vpv_venue_state", seasons = P1B_ALL,
                          label = "Combined + VPV venue within state"),
+  vpv_home_away = list(config = "vpv_home_away", seasons = P1B_ALL,
+                       label = "Combined + per-team home/away values (added late)"),
   vpv_team      = list(config = "vpv_team", seasons = P1B_ALL,
                        label = "Combined + one value per team (diagnostic)"),
   vpv_mae       = list(config = "vpv_mae", seasons = P1B_ALL,

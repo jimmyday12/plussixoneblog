@@ -1,0 +1,34 @@
+{
+  "config": "dist_normal",
+  "base": "combined",
+  "fixed": {
+    "venue": "both",
+    "k": 0.09955086,
+    "carry": 0.60274159,
+    "expansion": 4.91690028,
+    "mu_alpha": 0.00144855,
+    "k_final": 1.53390753,
+    "hga": 0.49288959,
+    "b_km": 0.38504079,
+    "b_tz": 0.4899387,
+    "b_rest": -0.08685543,
+    "v_exp": 0.87030019,
+    "conv_team_w": 0.6479574,
+    "conv_team_alpha": 0.0281191
+  },
+  "tuned": {
+    "var_scale": 1.08836162
+  },
+  "objective": "score_logdens",
+  "objective_value": 9.21302772,
+  "start_objective": 9.22640042,
+  "log_loss": 0.57081685,
+  "score_rmse": 24.5352472,
+  "score_logdens": 9.21302772,
+  "start_loss": null,
+  "evals": 22,
+  "convergence": 0,
+  "message": "CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH",
+  "minutes": 0.37430639,
+  "seasons": [2000, 2016]
+}

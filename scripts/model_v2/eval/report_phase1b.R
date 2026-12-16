@@ -5,7 +5,7 @@
 # defines RUNS, RUNS_1B, backtest_path(), bootstrap_vs(), fmt_table() and
 # views_table(). Run: Rscript scripts/model_v2/eval/run_shots_backtest.R report_1b
 
-P1B_BOOT_RUNS <- c("vpv_venue", "vpv_state", "vpv_venue_state", "vpv_team", "vpv_mae", "totals",
+P1B_BOOT_RUNS <- c("vpv_venue", "vpv_state", "vpv_venue_state", "vpv_team", "vpv_home_away", "vpv_mae", "totals",
                    "var1", "dist_normal", "dist_gamma", "tcop_4", "tcop_10",
                    "p1b_final", "p1b_sims", "p1b_coherent", "1bc_xgboost", "1bc_glmnet",
                    "1b_xgboost", "1b_glmnet")
@@ -168,7 +168,7 @@ write_results_1b <- function(path = here::here("docs", "model-v2", "phase1b-resu
   }))
 
   # Ablation table: one row per run, with its tuning-window objective
-  abl_runs <- intersect(c("combined", "vpv_venue", "vpv_state", "vpv_venue_state", "vpv_team", "vpv_mae",
+  abl_runs <- intersect(c("combined", "vpv_venue", "vpv_state", "vpv_venue_state", "vpv_team", "vpv_home_away", "vpv_mae",
                           "totals", "var1", "dist_normal", "dist_gamma", "tcop_4", "tcop_10",
                           "p1b_final", "p1b_sims", "p1b_coherent"), names(runs))
   cfg_of <- function(r) c(RUNS, RUNS_1B)[[r]]$config
@@ -185,7 +185,7 @@ write_results_1b <- function(path = here::here("docs", "model-v2", "phase1b-resu
            d_mae_vs_comb = b$d_mae %||% NA, mae_lo = b$mae_lo %||% NA, mae_hi = b$mae_hi %||% NA)
   })
 
-  bias_runs <- intersect(c("combined", "vpv_venue", "vpv_venue_state", "vpv_state", "vpv_team", "vpv_mae",
+  bias_runs <- intersect(c("combined", "vpv_venue", "vpv_venue_state", "vpv_state", "vpv_team", "vpv_home_away", "vpv_mae",
                            "p1b_final", "p1b_coherent"),
                          names(runs))
   hb_held <- home_bias_table(runs, bias_runs, HELD_OUT)
@@ -203,7 +203,7 @@ write_results_1b <- function(path = here::here("docs", "model-v2", "phase1b-resu
       mutate(run = r)
   }) %>% tidyr::pivot_wider(names_from = run, values_from = bias)
 
-  tot_runs <- intersect(c("combined", "totals", "p1b_coherent"), names(runs))
+  tot_runs <- intersect(c("combined", "totals", "p1b_final"), names(runs))
   tot_season <- purrr::imap_dfr(runs[tot_runs], function(d, r) {
     d %>% filter(season %in% 2000:2026) %>% group_by(season) %>%
       summarise(bias = mean(pred_home_score + pred_away_score - home_points - away_points),
@@ -231,7 +231,7 @@ write_results_1b <- function(path = here::here("docs", "model-v2", "phase1b-resu
   pit <- pit_table_1b(runs, intersect(c("combined", "p1b_final", "p1b_coherent"), names(runs)))
   spread <- spread_table(runs, dist_runs)
 
-  rec <- runs$p1b_coherent %||% runs$p1b_final
+  rec <- runs$p1b_final
   by_season <- all %>% filter(season %in% ALL,
                               model %in% c(comb$model[1], rec$model[1], v1$model[1])) %>%
     group_by(season, model) %>% group_modify(~ summarise_scores(.x)) %>% ungroup() %>%
@@ -246,7 +246,7 @@ write_results_1b <- function(path = here::here("docs", "model-v2", "phase1b-resu
 
   cfgs <- c("combined", "vpv_venue", "vpv_state", "vpv_venue_state", "vpv_mae", "totals",
             "tails_gamma", "tails_invgamma", "dist_normal", "dist_gamma", "dist_invgamma",
-            "vpv_team", "p1b_totals", "p1b_final", "p1b_sims", "p1b_coherent")
+            "vpv_team", "vpv_home_away", "p1b_totals", "p1b_final", "p1b_sims", "p1b_coherent")
   cfgs <- cfgs[vapply(cfgs, function(c) !is.null(tuning_json(c)), TRUE)]
   pnames <- c("k", "carry", "expansion", "mu_alpha", "mu_reset", "conv_alpha", "var_scale", "stretch",
               "k_final", "hga", "b_km", "b_tz", "b_rest", "v_exp", "conv_team_w", "conv_team_alpha",
@@ -291,7 +291,7 @@ write_results_1b <- function(path = here::here("docs", "model-v2", "phase1b-resu
     fmt_table(ob, 3), "",
     "## Total-score bias by season (predicted - actual total)", "", fmt_table(tot_season, 2), "",
     "## Total-score bias by month, 2012-2026", "", fmt_table(tot_month, 2), "",
-    "## By season: Phase 1b (coherent) vs combined vs v1, with Squiggle reference lines", "",
+    "## By season: Phase 1b final vs combined vs v1, with Squiggle reference lines", "",
     fmt_table(by_season, 2), "",
     "## Calibration, 2017-2026 (favourite's probability vs how often it won)", "", fmt_table(cal, 3), "",
     "## Distribution scores (from 4,000 samples a game)", "",
