@@ -119,7 +119,23 @@ SR_PARAMS <- list(
   tail_mix      = "none",    # "none", "gamma", "invgamma" or "t_copula"
   tail_shape    = 10,        # gamma / invgamma shape k, or t-copula df
   tail_nodes    = 64,        # quadrature nodes over G for the fast path
-  stretch       = 1          # x expected shot margin at prediction (total kept)
+  stretch       = 1,         # x expected shot margin at prediction (total kept)
+  # Phase 1c (defaults reproduce Phase 1b)
+  fast          = "none",    # two-timescale "form": "none", "attdef" or "margin"
+  fast_k        = 0,         # learning rate of the fast component (per game)
+  fast_decay    = 1,         # its retention each time the team plays
+  fast_carry    = 0,         # its season carry
+  hga_reset     = 0,         # season reset of the adaptive home advantage
+  hga_scale_alpha = 0,       # learning rate of a multiplier on the venue term
+  hga_scale_reset = 0,       # season reset of that multiplier
+  short_hours   = 144,       # a break shorter than this (hours) is "short"
+  b_short       = 0,         # shots, team effect of a short break (home minus away)
+  b_bye         = 0,         # team effect of a 10+ day break
+  b_cum         = 0,         # per short break in the team's last three (capped diff +-2)
+  b_short_travel = 0,        # short break after an interstate game
+  mu_season     = "none",    # "none" or "month": within-season profile of mu
+  mu_m3 = 0, mu_m4 = 0, mu_m5 = 0, mu_m6 = 0, mu_m7 = 0, mu_m8 = 0, mu_m9 = 0,
+  width_wf      = 0          # >0: var_scale re-fitted each season on this many trailing seasons
 )
 
 sr_params <- function(...) modifyList(SR_PARAMS, list(...))
@@ -130,13 +146,63 @@ game_length <- function(season) ifelse(season == 2020, 0.8, 1)
 # Pre-game features from the match rows (results not needed) and the
 # schedule-only columns of team_games.parquet.
 
-load_travel <- function(tg = NULL) {
+load_travel <- function(tg = NULL, matches = NULL) {
   tg <- tg %||% read_cache(v2_data_dir("team_games.parquet"))
-  h <- tg %>% filter(is_home) %>%
-    transmute(game_id, home_km = travel_km, home_tz = tz_crossed, home_rest = days_rest)
-  a <- tg %>% filter(!is_home) %>%
-    transmute(game_id, away_km = travel_km, away_tz = tz_crossed, away_rest = days_rest)
-  full_join(h, a, by = "game_id")
+  sch <- sr_schedule_features(tg, matches)
+  side <- function(home, pre) {
+    tg %>% filter(is_home == home) %>%
+      select(game_id, team, km = travel_km, tz = tz_crossed, rest = days_rest) %>%
+      left_join(sch %>% select(game_id, team, all_of(SR_SCHEDULE_COLS)), by = c("game_id", "team")) %>%
+      select(-team) %>% rename_with(~ paste0(pre, .x), -game_id)
+  }
+  full_join(side(TRUE, "home_"), side(FALSE, "away_"), by = "game_id")
+}
+
+# ── Phase 1c: schedule (rest / fatigue) features ─────────────────────────────
+# One row per team-game, built from the fixture only: dates, kick-off times,
+# round order and venue states (team_games' `interstate`). No result column
+# is read, so a game's features are known when the fixture is.
+#   brk          days since the team's previous game this season (NA for its
+#                first game, and for the 2020 restart after the suspension)
+#   hours_rest   the same break in hours, from the kick-off times (start_utc)
+#   short        brk <= 6
+#   post_bye     brk 10-29 (a team bye, a league-wide break, or a finals week off)
+#   team_bye     the team had no game in the previous home-and-away round
+#   n_short3     breaks <= 6 days among the team's last three breaks (this one
+#                and the two before it)
+#   days2        days from the team's game before last to this one (brk + previous brk)
+#   prev_interstate  the team's previous game this season was interstate
+#   short_travel short and prev_interstate
+SR_SCHEDULE_COLS <- c("brk", "hours_rest", "short", "post_bye", "team_bye", "n_short3",
+                      "days2", "prev_interstate", "short_travel")
+
+sr_schedule_features <- function(tg = NULL, matches = NULL) {
+  tg <- tg %||% read_cache(v2_data_dir("team_games.parquet"))
+  start <- if ("start_utc" %in% names(tg)) tg %>% distinct(game_id, start_utc) else {
+    matches <- matches %||% read_cache(v2_data_dir("matches.parquet"))
+    matches %>% select(game_id, start_utc)
+  }
+  tg %>%
+    select(game_id, season, date, round_index, is_final, team, interstate, days_rest) %>%
+    left_join(start, by = "game_id") %>%
+    arrange(team, date, game_id) %>%
+    group_by(team, season) %>%
+    mutate(
+      brk = if_else(!is.na(days_rest) & days_rest <= 30, as.numeric(days_rest), NA_real_),
+      hours_rest = if_else(is.na(brk), NA_real_,
+                           as.numeric(difftime(start_utc, lag(start_utc), units = "hours"))),
+      short = !is.na(brk) & brk <= 6,
+      post_bye = !is.na(brk) & brk >= 10,
+      team_bye = !is.na(brk) & !is_final & (round_index - lag(round_index)) > 1,
+      n_short3 = as.integer(short) + as.integer(coalesce(lag(short), FALSE)) +
+        as.integer(coalesce(lag(short, 2), FALSE)),
+      days2 = brk + lag(brk),
+      prev_interstate = coalesce(lag(interstate), FALSE),
+      short_travel = short & prev_interstate
+    ) %>%
+    ungroup() %>%
+    mutate(team_bye = coalesce(team_bye, FALSE)) %>%
+    select(game_id, season, date, team, all_of(SR_SCHEDULE_COLS))
 }
 
 # Venue and state index for the VPVs: a fixed list from venues.csv, so the
@@ -166,7 +232,16 @@ sr_features <- function(d, travel, team_index) {
   vi <- match(d$venue, vl$venue)
   si <- match(vl$state[vi], vl$states)
   vi[is.na(vi)] <- 0L; si[is.na(si)] <- 0L
+  tv <- function(col) if (col %in% names(t)) t[[col]] else rep(NA, nrow(d))
+  lgl <- function(col) as.numeric(coalesce(as.logical(tv(col)), FALSE))
+  mon <- as.integer(format(as.Date(d$date), "%m"))
   list(
+    # Phase 1c schedule features (fixture only; 0 / NA-safe for round 1)
+    hrs_h = as.numeric(tv("home_hours_rest")), hrs_a = as.numeric(tv("away_hours_rest")),
+    bye_h = lgl("home_post_bye"), bye_a = lgl("away_post_bye"),
+    ns3_h = z(as.numeric(tv("home_n_short3"))), ns3_a = z(as.numeric(tv("away_n_short3"))),
+    stv_h = lgl("home_short_travel"), stv_a = lgl("away_short_travel"),
+    month = pmin(pmax(mon, 3L), 9L),
     n = nrow(d),
     game_id = d$game_id, season = d$season, round_key = d$round_key,
     is_final = d$is_final, date = d$date,
@@ -184,12 +259,37 @@ sr_features <- function(d, travel, team_index) {
 }
 
 venue_term <- function(f, p, i = seq_len(f$n)) {
-  v <- p$hga + p$b_km * f$km[i] + p$b_tz * f$tz[i] + p$b_rest * f$rest[i]
+  v <- p$hga + p$b_km * f$km[i] + p$b_tz * f$tz[i] + p$b_rest * f$rest[i] + rest_term(f, p, i)
   switch(p$venue,
          v1 = p$hga + p$v_exp * f$vexp[i],
          travel = v,
          both = v + p$v_exp * f$vexp[i],
          stop("unknown venue option ", p$venue))
+}
+
+# Phase 1c rest / fatigue terms, in shots, home minus away. Each coefficient
+# is the effect on a team of its own condition (negative = it hurts). A
+# missing break (a team's first game of the season) counts as not short.
+rest_term <- function(f, p, i = seq_len(f$n)) {
+  out <- numeric(length(i))
+  if (is.null(f$hrs_h)) return(out)
+  if ((p$b_short %||% 0) != 0) {
+    sh <- coalesce(f$hrs_h[i] < p$short_hours, FALSE)
+    sa <- coalesce(f$hrs_a[i] < p$short_hours, FALSE)
+    out <- out + p$b_short * (sh - sa)
+  }
+  if ((p$b_bye %||% 0) != 0) out <- out + p$b_bye * (f$bye_h[i] - f$bye_a[i])
+  if ((p$b_cum %||% 0) != 0) out <- out + p$b_cum * pmin(pmax(f$ns3_h[i] - f$ns3_a[i], -2), 2)
+  if ((p$b_short_travel %||% 0) != 0) out <- out + p$b_short_travel * (f$stv_h[i] - f$stv_a[i])
+  out
+}
+
+# Within-season profile of the league mean (shots per team-game), by month
+# (February counts as March, October as September). 0 when mu_season = "none".
+mu_profile <- function(f, p, i = seq_len(f$n)) {
+  if ((p$mu_season %||% "none") == "none") return(numeric(length(i)))
+  prof <- c(p$mu_m3, p$mu_m4, p$mu_m5, p$mu_m6, p$mu_m7, p$mu_m8, p$mu_m9)
+  prof[f$month[i] - 2L]
 }
 
 # ── State and the sequential pass ────────────────────────────────────────────
@@ -208,7 +308,42 @@ sr_new_state <- function(n_teams) {
        mu = NA_real_, conv = NA_real_, season = NA_real_, hadj = 0,
        # EW moments of pre-game residuals (game scale)
        W = 0, SE = 0, SE2 = 0, SR2 = 0, SRR = 0,
-       n_games = 0L, log = list())
+       n_games = 0L, log = list(),
+       # Phase 1c: fast ("form") components, home-advantage season sums and
+       # scale, and the walk-forward width log
+       gatt = numeric(n_teams), gdef = numeric(n_teams), gm = numeric(n_teams),
+       hg_sum = 0, hg_cnt = 0, hscale = 1, hs_sxy = 0, hs_sxx = 0,
+       wlog = matrix(NA_real_, 0, length(SR_WLOG_COLS), dimnames = list(NULL, SR_WLOG_COLS)),
+       vs_wf = NA_real_)
+}
+
+# Per-game pieces of the score distribution as a function of var_scale
+# (pass-time, pre-game state), for the walk-forward width (width_wf > 0).
+SR_WLOG_COLS <- c("season", "mh", "ma", "ch", "ca", "rho", "SR2", "SE", "SE2", "hp", "ap")
+
+# Mean negative log density of the (home, away) points under the
+# moment-matched bivariate normal, for var_scale vs, from width-log rows.
+sr_wlog_logdens <- function(w, vs) {
+  ex <- vs * w[, "SR2"] - w[, "SE"]
+  q <- ifelse(ex > 0, ex / w[, "SE2"], 0)
+  mh <- w[, "mh"]; ma <- w[, "ma"]; ch <- w[, "ch"]; ca <- w[, "ca"]
+  vsh <- mh + mh^2 * q; vsa <- ma + ma^2 * q
+  ah <- 1 + 5 * ch; aa <- 1 + 5 * ca
+  vh <- ah^2 * vsh + 25 * ch * (1 - ch) * mh
+  va <- aa^2 * vsa + 25 * ca * (1 - ca) * ma
+  cv <- ah * aa * w[, "rho"] * sqrt(vsh * vsa)
+  eh <- w[, "hp"] - ah * mh; ea <- w[, "ap"] - aa * ma
+  det <- vh * va - cv^2
+  qf <- (va * eh^2 - 2 * cv * eh * ea + vh * ea^2) / det
+  mean(0.5 * qf + log(2 * pi) + 0.5 * log(det))
+}
+
+# var_scale for `season`, fitted on the width log of the `L` seasons before it.
+sr_width_fit <- function(wlog, season, L, lo = 0.5, hi = 2) {
+  w <- wlog[wlog[, "season"] >= season - L & wlog[, "season"] < season, , drop = FALSE]
+  w <- w[stats::complete.cases(w), , drop = FALSE]
+  if (nrow(w) < 50) return(NA_real_)
+  stats::optimize(function(v) sr_wlog_logdens(w, v), c(lo, hi), tol = 1e-4)$minimum
 }
 
 # Columns recorded per processed game when params$record is TRUE: the
@@ -226,6 +361,7 @@ sr_grow <- function(st, n_teams) {
     st$catt <- c(st$catt, numeric(k)); st$cdef <- c(st$cdef, numeric(k))
     st$fatt <- c(st$fatt, numeric(k)); st$fdef <- c(st$fdef, numeric(k))
     st$seen <- c(st$seen, logical(k)); st$last <- c(st$last, rep(-Inf, k))
+    for (nm in c("gatt", "gdef", "gm")) st[[nm]] <- c(st[[nm]] %||% numeric(0), numeric(k))
     for (nm in c("Sv", "Nv", "Ss", "Ns"))
       st[[nm]] <- rbind(st[[nm]], matrix(0, k, ncol(st[[nm]])))
   }
@@ -243,6 +379,23 @@ sr_rollover_1b <- function(st, p) {
   if (p$mu_reset != 0 && st$mu_cnt > 0)
     st$mu <- st$mu + p$mu_reset * (st$mu_sum / st$mu_cnt - st$mu)
   st$mu_sum <- 0; st$mu_cnt <- 0
+  st
+}
+
+# Season rollover of the Phase 1c state, into `season`. The pass does the
+# same inline (sr_process), and a test checks the two agree.
+sr_rollover_1c <- function(st, p, season) {
+  if (p$fast != "none") {
+    st$gatt <- st$gatt * p$fast_carry; st$gdef <- st$gdef * p$fast_carry
+    st$gm <- st$gm * p$fast_carry
+  }
+  if (p$hga_reset != 0 && (st$hg_cnt %||% 0) > 0)
+    st$hadj <- st$hadj + p$hga_reset * (st$hg_sum / st$hg_cnt - st$hadj)
+  st$hg_sum <- 0; st$hg_cnt <- 0
+  if (p$hga_scale_reset != 0 && (st$hs_sxx %||% 0) > 0)
+    st$hscale <- st$hscale + p$hga_scale_reset * (st$hs_sxy / st$hs_sxx - st$hscale)
+  st$hs_sxy <- 0; st$hs_sxx <- 0
+  if (p$width_wf > 0) st$vs_wf <- sr_width_fit(st$wlog, season, p$width_wf)
   st
 }
 
@@ -275,6 +428,7 @@ sr_regress <- function(st, p, season) {
     st$att <- st$att * p$carry; st$def <- st$def * p$carry
     st$catt <- st$catt * p$carry; st$cdef <- st$cdef * p$carry
     st <- sr_rollover_1b(st, p)
+    st <- sr_rollover_1c(st, p, season)
   }
   st$season <- season
   st
@@ -307,6 +461,22 @@ sr_process <- function(st, f, idx, p, team_names) {
   vmode <- p$vpv; n0 <- p$vpv_n0; vw <- p$vpv_w
   Sv <- st$Sv; Nv <- st$Nv; Ss <- st$Ss; Ns <- st$Ns
   mu_sum <- st$mu_sum %||% 0; mu_cnt <- st$mu_cnt %||% 0
+  # Phase 1c state
+  fmode <- p$fast %||% "none"; fk <- p$fast_k; fd <- p$fast_decay
+  gatt <- st$gatt %||% numeric(length(att)); gdef <- st$gdef %||% numeric(length(att))
+  gm <- st$gm %||% numeric(length(att))
+  hscale <- st$hscale %||% 1; hsa <- p$hga_scale_alpha %||% 0
+  hg_sum <- st$hg_sum %||% 0; hg_cnt <- st$hg_cnt %||% 0
+  hs_sxy <- st$hs_sxy %||% 0; hs_sxx <- st$hs_sxx %||% 0
+  vs_wf <- st$vs_wf %||% NA_real_
+  wf <- (p$width_wf %||% 0) > 0
+  if (wf) {
+    wl0 <- st$wlog %||% matrix(NA_real_, 0, length(SR_WLOG_COLS))
+    nwl <- nrow(wl0)
+    wl <- rbind(wl0, matrix(NA_real_, length(idx), length(SR_WLOG_COLS)))
+    colnames(wl) <- SR_WLOG_COLS
+  }
+  prof <- mu_profile(f, p, idx)
   for (j in seq_along(idx)) {
     i <- idx[j]
     s <- f$season[i]
@@ -319,6 +489,15 @@ sr_process <- function(st, f, idx, p, team_names) {
       }
       if (p$mu_reset != 0 && mu_cnt > 0) mu <- mu + p$mu_reset * (mu_sum / mu_cnt - mu)
       mu_sum <- 0; mu_cnt <- 0
+      # Phase 1c rollover: the same function as at predict time
+      r1c <- sr_rollover_1c(list(gatt = gatt, gdef = gdef, gm = gm, hadj = hadj,
+                                 hg_sum = hg_sum, hg_cnt = hg_cnt, hscale = hscale,
+                                 hs_sxy = hs_sxy, hs_sxx = hs_sxx, vs_wf = vs_wf,
+                                 wlog = if (wf) wl[seq_len(nwl), , drop = FALSE] else NULL),
+                            p, s)
+      gatt <- r1c$gatt; gdef <- r1c$gdef; gm <- r1c$gm; hadj <- r1c$hadj
+      hg_sum <- r1c$hg_sum; hg_cnt <- r1c$hg_cnt; hscale <- r1c$hscale
+      hs_sxy <- r1c$hs_sxy; hs_sxx <- r1c$hs_sxx; vs_wf <- r1c$vs_wf
     }
     season <- s
     h <- f$h[i]; a <- f$a[i]
@@ -350,11 +529,20 @@ sr_process <- function(st, f, idx, p, team_names) {
       else { uh <- 0; ua <- 0 }
       vv <- vw * (uh - ua)
     }
-    Vj <- V[j] + hadj + vv
-    Eh <- mu + att[h] - def[a] + Vj / 2
-    Ea <- mu + att[a] - def[h] - Vj / 2
+    gmv <- if (fmode == "margin") gm[h] - gm[a] else 0
+    Vj <- hscale * V[j] + hadj + vv + gmv
+    Eh <- mu + prof[j] + att[h] + gatt[h] - def[a] - gdef[a] + Vj / 2
+    Ea <- mu + prof[j] + att[a] + gatt[a] - def[h] - gdef[h] - Vj / 2
     mh <- Eh * len; ma <- Ea * len
     rh <- yh - mh; ra <- ya - ma
+    if (wf && !pts) {
+      # this game's distribution pieces from the pre-game state (as sr_predict_moments)
+      ch0 <- min(max(conv + p$conv_team_w * (catt[h] + cdef[a]), 0.3), 0.75)
+      ca0 <- min(max(conv + p$conv_team_w * (catt[a] + cdef[h]), 0.3), 0.75)
+      rho0 <- if (SR2 > 0) max(min(2 * SRR / SR2, 0.95), -0.95) else 0
+      nwl <- nwl + 1L
+      wl[nwl, ] <- c(s, max(mh, 1), max(ma, 1), ch0, ca0, rho0, SR2, SE, SE2, f$hp[i], f$ap[i])
+    }
     W <- dec * W + 1; SE <- dec * SE + mh + ma; SE2 <- dec * SE2 + mh^2 + ma^2
     SR2 <- dec * SR2 + rh^2 + ra^2; SRR <- dec * SRR + rh * ra
     if (rec) {
@@ -376,9 +564,21 @@ sr_process <- function(st, f, idx, p, team_names) {
     fatt[a] <- fatt[a] + fa * (ea - fatt[a]); fdef[h] <- fdef[h] + fa * (-ea - fdef[h])
     act <- seen & last >= s - 1
     att[act] <- att[act] - mean(att[act]); def[act] <- def[act] - mean(def[act])
-    mu <- mu + p$mu_alpha * ((yh + ya) / (2 * len) - mu)
-    mu_sum <- mu_sum + (yh + ya) / (2 * len); mu_cnt <- mu_cnt + 1
+    if (fmode == "attdef") {
+      gatt[h] <- fd * gatt[h] + fk * eh; gdef[a] <- fd * gdef[a] - fk * eh
+      gatt[a] <- fd * gatt[a] + fk * ea; gdef[h] <- fd * gdef[h] - fk * ea
+      gatt[act] <- gatt[act] - mean(gatt[act]); gdef[act] <- gdef[act] - mean(gdef[act])
+    } else if (fmode == "margin") {
+      gm[h] <- fd * gm[h] + fk * (eh - ea); gm[a] <- fd * gm[a] - fk * (eh - ea)
+      gm[act] <- gm[act] - mean(gm[act])
+    }
+    mu <- mu + p$mu_alpha * ((yh + ya) / (2 * len) - prof[j] - mu)
+    mu_sum <- mu_sum + ((yh + ya) / (2 * len) - prof[j]); mu_cnt <- mu_cnt + 1
+    # home edge beyond the static venue term: for the season resets
+    hg_sum <- hg_sum + (eh - ea) + hadj; hg_cnt <- hg_cnt + 1
+    hs_sxy <- hs_sxy + V[j] * ((eh - ea) + hscale * V[j]); hs_sxx <- hs_sxx + V[j]^2
     hadj <- hadj + ha * (eh - ea)
+    if (hsa != 0) hscale <- hscale + hsa * V[j] * (eh - ea)
     if (use_vpv && vmode == "home_away") {
       r0 <- eh - ea + vv
       Ss[h, 1] <- Ss[h, 1] + r0; Ns[h, 1] <- Ns[h, 1] + 1
@@ -409,6 +609,10 @@ sr_process <- function(st, f, idx, p, team_names) {
   if (rec) st$log[[length(st$log) + 1]] <- lg
   st$seen <- seen; st$last <- last; st$mu <- mu; st$conv <- conv
   st$hadj <- hadj
+  st$gatt <- gatt; st$gdef <- gdef; st$gm <- gm
+  st$hg_sum <- hg_sum; st$hg_cnt <- hg_cnt; st$hscale <- hscale
+  st$hs_sxy <- hs_sxy; st$hs_sxx <- hs_sxx; st$vs_wf <- vs_wf
+  if (wf) st$wlog <- wl[seq_len(nwl), , drop = FALSE]
   st$Sv <- Sv; st$Nv <- Nv; st$Ss <- Ss; st$Ns <- Ns
   st$mu_sum <- mu_sum; st$mu_cnt <- mu_cnt
   st$season <- season
@@ -420,6 +624,8 @@ sr_process <- function(st, f, idx, p, team_names) {
 # Walk-forward distribution parameters from the residual moments.
 sr_dist_params <- function(st, p) {
   vs <- p$var_scale
+  # walk-forward width: the var_scale fitted on the trailing seasons
+  if ((p$width_wf %||% 0) > 0 && !is.na(st$vs_wf %||% NA_real_)) vs <- st$vs_wf
   rho <- if (st$SR2 > 0) max(min(2 * st$SRR / st$SR2, 0.95), -0.95) else 0
   if (p$unit == "points" || p$dist == "normal") {
     list(sd = sqrt(vs * st$SR2 / (2 * st$W)), size = NA_real_, rho = rho)
@@ -446,9 +652,12 @@ sr_predict_moments <- function(st, f, idx, p, team_names) {
                st$Ss[cbind(a, 2L)] / (st$Ns[cbind(a, 2L)] + p$vpv_n0))
   } else p$vpv_w * (sr_vpv_value(st, p, h, f$vi[idx], f$si[idx]) -
                     sr_vpv_value(st, p, a, f$vi[idx], f$si[idx]))
-  V <- venue_term(f, p, idx) + (st$hadj %||% 0) + vpv
-  mh <- (st$mu + st$att[h] - st$def[a] + V / 2) * len
-  ma <- (st$mu + st$att[a] - st$def[h] - V / 2) * len
+  gmv <- if (p$fast == "margin") st$gm[h] - st$gm[a] else 0
+  V <- (st$hscale %||% 1) * venue_term(f, p, idx) + (st$hadj %||% 0) + vpv + gmv
+  prof <- mu_profile(f, p, idx)
+  gatt <- st$gatt %||% numeric(length(st$att)); gdef <- st$gdef %||% numeric(length(st$att))
+  mh <- (st$mu + prof + st$att[h] + gatt[h] - st$def[a] - gdef[a] + V / 2) * len
+  ma <- (st$mu + prof + st$att[a] + gatt[a] - st$def[h] - gdef[h] - V / 2) * len
   if (!is.null(p$stretch) && p$stretch != 1) {
     tot <- mh + ma; dm <- p$stretch * (mh - ma)
     mh <- (tot + dm) / 2; ma <- (tot - dm) / 2
@@ -498,6 +707,8 @@ sr_predict_moments <- function(st, f, idx, p, team_names) {
        prob_normal = prob, vpv = vpv,
        var_h = vh, var_a = va, cov_ha = cv, svar_h = svh, svar_a = sva,
        size = dp$size, sd = dp$sd, rho = dp$rho, len = len,
+       var_scale_used = if ((p$width_wf %||% 0) > 0 && !is.na(st$vs_wf %||% NA_real_)) st$vs_wf else p$var_scale,
+       hadj = st$hadj %||% 0, hscale = st$hscale %||% 1,
        conv = st$conv, V = V,
        att_h = st$att[h], def_h = st$def[h], att_a = st$att[a], def_a = st$def[a],
        form_att_h = st$fatt[h], form_def_h = st$fdef[h],
@@ -632,6 +843,10 @@ shots_ratings_model <- function(params = SR_PARAMS, name = "Shots ratings",
                   pred_away_score = mo$pred_away_score,
                   mean_margin = mo$mean_margin, sd_margin = mo$sd_margin,
                   prob_normal = mo$prob_normal)
+    if (p$width_wf > 0) out$var_scale_used <- mo$var_scale_used
+    if (p$hga_alpha != 0 || p$hga_reset != 0 || p$hga_scale_alpha != 0 || p$hga_scale_reset != 0) {
+      out$hadj <- mo$hadj; out$hscale <- mo$hscale
+    }
     if (samples) {
       old <- if (exists(".Random.seed", globalenv())) get(".Random.seed", globalenv()) else NULL
       sims <- lapply(seq_len(f$n), function(j) sr_simulate_one(mo, j, p))
