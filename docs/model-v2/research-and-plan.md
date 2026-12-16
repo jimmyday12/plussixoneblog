@@ -1,6 +1,6 @@
 # PlusSixOne model v2: research and phased plan
 
-Status: **planning**, nothing in the live pipeline has changed.
+Status: **planning**, nothing in the live pipeline has changed. Decisions recorded in §5.
 Written December 2026, ahead of the 2027 season (Round 1 is currently fixtured for 17 March 2027).
 
 ---
@@ -115,7 +115,7 @@ Calibration table (favourite's probability vs how often the favourite actually w
 - Common pattern: a strong rating model as the backbone, then **gradient boosting or regularised regression on the residual**, using contextual features (lineups, travel, rest, weather), then **probability calibration**. GBMs on raw features alone tend to underperform good rating systems, because the sample is only about 200 games a season.
 - **Evaluate walk-forward only.** Train on everything before round *r*, predict round *r*, then step forward. Random cross-validation leaks future information through ratings.
 - **Ensembles and stacking**: the Squiggle "Aggregate" is mid-to-high on bits. A small stack of two or three different models, weighted on out-of-sample log loss, usually beats any single member.
-- **Betting market**: Squiggle's "Punters" model (the market) was #1 on bits in 2025 and #3 in 2026. Many top models use odds as a feature. This is a values decision for you (see §5).
+- **Betting market**: Squiggle's "Punters" model (the market) was #1 on bits in 2025 and #3 in 2026, and many top models use odds as a feature. **Decision: not used in v2** (see §5).
 
 ---
 
@@ -179,7 +179,6 @@ Plus:
 | **Schedule** | days' rest, rest differential, short breaks after travel, post-bye | Low–medium |
 | **Play style** | rolling team stat profiles (contested possession, inside 50s, clearances, kick:handball, uncontested marks, tackles), style clusters, style × style interactions | Low for margin; maybe useful for totals |
 | **Weather** (optional) | rain and wind at venue (Open-Meteo history) | Low for margin; useful for totals and score SD |
-| **Market** (optional, your call) | pre-game odds as a feature or blend | High for bits (see §1) |
 
 Models: glmnet and a GAM on backbone ratings + features, and xgboost/lightgbm on the **residual** of the backbone. Stack the members on walk-forward log loss.
 
@@ -204,7 +203,7 @@ Models: glmnet and a GAM on backbone ratings + features, and xgboost/lightgbm on
 - Contract tests in `tests/testthat/` that run against the v2 output folder: same columns, types, 18 teams, probabilities in [0,1], ladder sums, and so on.
 - **Monash gauss**: submit the per-game predicted SD instead of a flat 40.
 
-### Phase 4: Shadow running (early March → at least Round 3)
+### Phase 4: Shadow running (late February → switch-over)
 
 - New workflow `model_v2.yaml` on the same schedule. It writes **only** to `data_files/model_v2/processed-data/` and is in its own `concurrency` group so it never races `data_process.yaml` on `git push`.
 - v1 stays live and stays the Squiggle and Monash submission.
@@ -230,18 +229,32 @@ Models: glmnet and a GAM on backbone ratings + features, and xgboost/lightgbm on
 | mid-Jan → mid-Feb | 1: score backbone |
 | Feb → Mar (continuing in season) | 2: features (lineups first) |
 | Feb → early Mar | 3: sims + output contract |
-| Mar → ~R3 | 4: shadow |
-| ~R1–R4 | 5: switch when the gates pass |
+| late Feb → early Mar | 4: shadow (pre-season replay) |
+| before R1 | 5: switch |
 
-If Phase 2 isn't ready by Round 1, it's fine to switch to the Phase 1 + 3 model (score backbone + proper sims) and add lineup features mid-season through the same flag-and-shadow process.
+**The switch happens before Round 1.** Because of the layered fallback (§5), shadow running is compressed into pre-season: replaying the 2026 season round by round through the full v2 workflow, plus the Round 0 and Round 1 2027 predictions. If Layer B (lineups) isn't ready or doesn't beat the backbone, v2 ships with Layer A only and Layer B is turned on mid-season.
+
+| Target date | Milestone |
+|---|---|
+| mid-Jan | Phase 0 done: harness reproduces v1 2026 numbers |
+| mid-Feb | Phase 1 done: score backbone beats v1 in backtest |
+| end-Feb | Phase 3 done: v2 sims + output contract tests pass; v2 workflow running in shadow |
+| early Mar | Layer B go/no-go; full 2026 replay through v2 workflow; site render check |
+| ~10 Mar | Phase 5 switch (before the R1 Monash deadline) |
 
 ---
 
-## 5. Decisions for you
+## 5. Decisions (agreed December 2026)
 
-1. **Betting odds as an input?** They give the biggest single bits gain, but the model becomes partly a market model. Options: no; as a feature; or a separate "PlusSixOne + market" variant kept private.
-2. **R only, or allow Python for experiments?** The recommendation is R only, to keep one stack.
-3. **Switch target:** Round 1 with whatever passes the gates, or hold v1 until v2 has full lineup features?
+1. **No betting odds.** They're not used as a feature, a blend or a benchmark input to the model. Squiggle "Punters" can still appear in the scorecard as a reference line.
+2. **R only.**
+3. **Switch before Round 1 (17 March 2027), with a layered fallback:**
+   - **Layer A, backbone:** the score model (Phase 1) plus travel/venue/rest features. It needs only fixture and results data, so it always runs.
+   - **Layer B, lineup adjustment:** a player-strength adjustment added on top of Layer A. It's built so that zero adjustment means "trust the backbone".
+   - **Fallback order:** announced lineup → expected lineup (last week's 22 for each team) → no adjustment (Layer A only). The fallback level used is written into the outputs (e.g. a `Lineup.Source` column) and logged.
+   - Any error in Layer B (fetch failure, team-name mismatch, missing players) degrades to the next level and never fails the run.
+   - Layer B only switches on if it beats Layer A in the walk-forward backtest. Otherwise v2 ships as Layer A alone and Layer B keeps being developed in shadow.
+   - The `MODEL_VERSION` flag to fall back to v1 stays in place for the 2027 season.
 
 ---
 
