@@ -95,8 +95,9 @@ PHASE1B_CONFIGS <- list(
   # Diagnostic, added after vpv_state came out best with fast decay and
   # almost no shrinkage: one value per team for every venue (pure residual
   # "form", no venue in it), to see how much of the VPV gain is venue-specific.
-  # Not a candidate for the final config.
-  vpv_team        = list(base = "combined", fixed = list(vpv = "team"),
+  # Not a candidate for the final config. Starts from vpv_state's values (a
+  # start from combined's stalls at vpv_w ~ 0.15, n0 ~ 10).
+  vpv_team        = list(base = "vpv_state", fixed = list(vpv = "team"),
                          tune = c(combined_tune, vpv_tuning)),
   # 1b. Sensitivity, added after the log-loss tunings above set vpv_w to ~0
   #     (before any VPV run was scored on 2017-2026): per-venue VPVs (the
@@ -141,6 +142,50 @@ PHASE1B_CONFIGS <- list(
                          tune = list(var_scale = c(1.09, 0.6, 1.6), tail_shape = c(35, 1.2, 60)))
 )
 TUNE_CONFIGS <- c(TUNE_CONFIGS, PHASE1B_CONFIGS)
+
+# 3c. One coherent distribution, added after the 2000-2016 diagnostics
+# showed why log loss and the score density want different widths: the
+# actual margin regresses on the predicted one with slope 1.07 there, so the
+# narrow var_scale (0.84) sharpens P(win) to make up for slightly compressed
+# means. Here the location is fixed instead (`stretch`, tuned on log loss)
+# and the width is tuned on the score density, alternating until both stop
+# moving. Rule set before any run on 2017-2026: this replaces p1b_final as
+# the recommended backbone if its 2000-2016 log loss is within 0.0001 of
+# p1b_final's.
+ALTERNATING_CONFIGS <- list(
+  p1b_coherent = list(base = "p1b_final", rounds = 4,
+                      steps = list(list(objective = "log_loss", tune = list(stretch = c(1.07, 0.9, 1.3))),
+                                   list(objective = "score_logdens",
+                                        tune = list(var_scale = c(1.09, 0.6, 1.6)))))
+)
+
+tune_alternating <- function(config, prep) {
+  cfg <- ALTERNATING_CONFIGS[[config]]
+  pars <- tuned_params(cfg$base)
+  t0 <- Sys.time(); hist <- list()
+  for (r in seq_len(cfg$rounds)) for (st in cfg$steps) {
+    nm <- names(st$tune); b <- st$tune[[1]]
+    fobj <- switch(st$objective, log_loss = sr_fast_loss, score_logdens = sr_fast_logdens)
+    start <- pars[[nm]] %||% b[1]
+    o <- optimize(function(x) fobj(prep, modifyList(pars, setNames(list(x), nm)), TUNE_SEASONS),
+                  c(b[2], b[3]), tol = 1e-4)
+    pars[[nm]] <- o$minimum
+    hist[[length(hist) + 1]] <- tibble(round = r, param = nm, value = o$minimum,
+                                       objective = st$objective, value_obj = o$objective)
+  }
+  tuned <- lapply(cfg$steps, function(st) pars[[names(st$tune)]])
+  names(tuned) <- vapply(cfg$steps, function(st) names(st$tune), "")
+  list(config = config, base = cfg$base, fixed = pars[setdiff(names(pars), names(tuned))],
+       tuned = tuned, objective = "alternating: stretch on log_loss, var_scale on score_logdens",
+       objective_value = sr_fast_loss(prep, pars, TUNE_SEASONS),
+       log_loss = sr_fast_loss(prep, pars, TUNE_SEASONS),
+       score_rmse = sr_fast_rmse(prep, pars, TUNE_SEASONS),
+       score_logdens = sr_fast_logdens(prep, pars, TUNE_SEASONS),
+       margin_mae = sr_fast_mae(prep, pars, TUNE_SEASONS),
+       history = bind_rows(hist),
+       minutes = as.numeric(difftime(Sys.time(), t0, units = "mins")), evals = NA,
+       seasons = range(TUNE_SEASONS))
+}
 
 # The choices made on 2000-2016 tuning loss (never on test seasons).
 best_tuned <- function(configs) {
@@ -249,10 +294,10 @@ if (sys.nframe() == 0) {
   prep <- sr_prepare(m)
   dir.create(v2_data_dir("tuning"), showWarnings = FALSE)
   for (cfg in configs) {
-    res <- tune_shots(cfg, prep)
+    res <- if (cfg %in% names(ALTERNATING_CONFIGS)) tune_alternating(cfg, prep) else tune_shots(cfg, prep)
     jsonlite::write_json(res, v2_data_dir("tuning", paste0("shots_", cfg, ".json")),
                          auto_unbox = TRUE, pretty = TRUE, digits = 8)
-    cat(cfg, ":", res$objective, round(res$start_objective %||% res$start_loss, 5), "->",
+    cat(cfg, ":", res$objective, round(as.numeric(res$start_objective %||% res$start_loss %||% NA), 5), "->",
         round(res$objective_value %||% res$log_loss, 5),
         "in", res$evals, "evals,", round(res$minutes, 1), "min\n")
     print(unlist(res$tuned), digits = 4)

@@ -34,7 +34,8 @@ ALL      <- 2012:2026
 
 # Backbone the residual ML layer sits on: chosen by 2000-2016 tuning loss.
 ML_BACKBONE <- Sys.getenv("ML_BACKBONE", "combined")
-ML_1B_JSON <- v2_data_dir("tuning", "shots_residual_ml_1b.json")
+ML_1B_JSON <- v2_data_dir("tuning", "shots_residual_ml_1b.json")    # on p1b_final
+ML_1BC_JSON <- v2_data_dir("tuning", "shots_residual_ml_1bc.json")  # on p1b_coherent
 
 RUNS <- list(
   main        = list(config = "main", seasons = 2000:2026, label = "Shots ratings"),
@@ -70,7 +71,9 @@ RUNS_1B <- list(
   tcop_10       = list(config = "dist_normal", overrides = list(tail_mix = "t_copula", tail_shape = 10),
                        seasons = P1B_ALL, label = "Combined, width tuned, t copula df 10"),
   p1b_final     = list(config = "p1b_final", seasons = P1B_ALL, label = "Phase 1b final"),
-  p1b_sims      = list(config = "p1b_sims", seasons = P1B_ALL, label = "Phase 1b final, sims width")
+  p1b_sims      = list(config = "p1b_sims", seasons = P1B_ALL, label = "Phase 1b final, sims width"),
+  p1b_coherent  = list(config = "p1b_coherent", seasons = P1B_ALL,
+                       label = "Phase 1b coherent (stretch + honest width)")
 )
 
 backtest_path <- function(run, suffix = "") {
@@ -409,6 +412,9 @@ if (sys.nframe() == 0) {
     else if (a == "ml_tune_1b") ml_tune(matches, travel, "p1b_final", ML_1B_JSON)
     else if (a %in% c("xgboost_1b", "glmnet_1b"))
       run_ml(sub("_1b$", "", a), matches, travel, "p1b_final", ML_1B_JSON, paste0("1b_", sub("_1b$", "", a)))
+    else if (a == "ml_tune_1bc") ml_tune(matches, travel, "p1b_coherent", ML_1BC_JSON)
+    else if (a %in% c("xgboost_1bc", "glmnet_1bc"))
+      run_ml(sub("_1bc$", "", a), matches, travel, "p1b_coherent", ML_1BC_JSON, paste0("1bc_", sub("_1bc$", "", a)))
     else if (a == "report_1b") { r <- write_results_1b(); print(r$views, n = 200, width = 200) }
     else if (a == "temperature") run_temperature(matches, travel)
     else if (a == "ml_tune") ml_tune(matches, travel)

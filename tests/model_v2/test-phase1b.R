@@ -194,3 +194,19 @@ test_that("the Phase 1 combined backtest is reproduced exactly by the defaults",
   expect_equal(j$pred_margin.x, j$pred_margin.y)
   expect_equal(j$pred_home_score.x, j$pred_home_score.y)
 })
+
+test_that("the margin stretch scales the expected margin, keeps the total, matches the harness", {
+  m <- TD$m
+  prep <- sr_prepare(m, TD$travel, start_season = 2008)
+  a <- sr_fast_backtest(prep, P1B, seasons = 2012)
+  b <- sr_fast_backtest(prep, modifyList(P1B, list(stretch = 1.1)), seasons = 2012)
+  expect_equal(b$pred_home_score + b$pred_away_score, a$pred_home_score + a$pred_away_score,
+               tolerance = 0.02)
+  ok <- abs(a$mean_margin) > 5
+  r <- b$mean_margin[ok] / a$mean_margin[ok]
+  expect_true(all(r > 1.05 & r < 1.15))
+  mod <- shots_ratings_model(modifyList(P1B, list(stretch = 1.1)), travel = TD$travel, samples = FALSE)
+  slow <- walk_forward(mod, m, seasons = 2012, mode = "round", verbose = FALSE)
+  j <- inner_join(b, slow %>% select(game_id, prob_normal), by = "game_id")
+  expect_equal(j$prob, j$prob_normal, tolerance = 1e-10)
+})

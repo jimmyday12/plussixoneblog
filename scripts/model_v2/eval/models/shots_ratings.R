@@ -70,6 +70,11 @@
 # marginals are unchanged, only the joint tails. The fast path integrates
 # the normal approximation over G for the mixtures; for the t copula it
 # keeps the normal approximation (harness only).
+# Margin stretch: at prediction time only, the expected shot margin is
+# multiplied by `stretch` and the expected total kept (the pass, and so the
+# ratings, are unchanged). On 2000-2016 the actual margin regresses on the
+# predicted one with slope ~1.07: the means are a little compressed, which
+# is what the narrow log-loss-tuned var_scale was making up for.
 
 source(here::here("scripts", "model_v2", "utils.R"))
 
@@ -110,7 +115,8 @@ SR_PARAMS <- list(
   mu_reset      = 0,         # share of mu reset to last season's mean at rollover
   tail_mix      = "none",    # "none", "gamma", "invgamma" or "t_copula"
   tail_shape    = 10,        # gamma / invgamma shape k, or t-copula df
-  tail_nodes    = 64         # quadrature nodes over G for the fast path
+  tail_nodes    = 64,        # quadrature nodes over G for the fast path
+  stretch       = 1          # x expected shot margin at prediction (total kept)
 )
 
 sr_params <- function(...) modifyList(SR_PARAMS, list(...))
@@ -347,9 +353,12 @@ sr_process <- function(st, f, idx, p, team_names) {
     SR2 <- dec * SR2 + rh^2 + ra^2; SRR <- dec * SRR + rh * ra
     if (rec) {
       cc <- if (pts) NA_real_ else conv
-      em <- if (pts) mh - ma else (1 + 5 * cc) * (mh - ma)
+      # the backbone's prediction for this game: stretched like sr_predict_moments
+      ls <- p$stretch %||% 1
+      mhr <- (mh + ma + ls * (mh - ma)) / 2; mar <- (mh + ma - ls * (mh - ma)) / 2
+      em <- if (pts) mhr - mar else (1 + 5 * cc) * (mhr - mar)
       lg[j, ] <- c(f$game_id[i], s, f$round_key[i], isTRUE(f$is_final[i]), len,
-                   mh, ma, cc, Vj, att[h], def[h], att[a], def[a],
+                   mhr, mar, cc, Vj, att[h], def[h], att[a], def[a],
                    fatt[h], fdef[h], fatt[a], fdef[a],
                    f$km[i], f$tz[i], f$rest[i], f$vexp[i], em, f$hp[i] - f$ap[i], vv)
     }
@@ -428,6 +437,10 @@ sr_predict_moments <- function(st, f, idx, p, team_names) {
   V <- venue_term(f, p, idx) + (st$hadj %||% 0) + vpv
   mh <- (st$mu + st$att[h] - st$def[a] + V / 2) * len
   ma <- (st$mu + st$att[a] - st$def[h] - V / 2) * len
+  if (!is.null(p$stretch) && p$stretch != 1) {
+    tot <- mh + ma; dm <- p$stretch * (mh - ma)
+    mh <- (tot + dm) / 2; ma <- (tot - dm) / 2
+  }
   mh <- pmax(mh, 1); ma <- pmax(ma, 1)
   dp <- sr_dist_params(st, p)
   if (p$unit == "points") {

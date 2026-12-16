@@ -7,10 +7,11 @@
 
 P1B_BOOT_RUNS <- c("vpv_venue", "vpv_state", "vpv_venue_state", "vpv_team", "vpv_mae", "totals",
                    "var1", "dist_normal", "dist_gamma", "tcop_4", "tcop_10",
-                   "p1b_final", "p1b_sims", "1b_xgboost", "1b_glmnet")
+                   "p1b_final", "p1b_sims", "p1b_coherent", "1bc_xgboost", "1bc_glmnet",
+                   "1b_xgboost", "1b_glmnet")
 
 load_runs_1b <- function() {
-  runs <- c("combined", names(RUNS_1B), "1b_xgboost", "1b_glmnet")
+  runs <- c("combined", names(RUNS_1B), "1bc_xgboost", "1bc_glmnet", "1b_xgboost", "1b_glmnet")
   have <- runs[file.exists(vapply(runs, backtest_path, ""))]
   setNames(lapply(have, function(r) read_cache(backtest_path(r))), have)
 }
@@ -25,19 +26,22 @@ tuning_json <- function(cfg) {
 # the view. Squiggle's own game counts (some sources skip games).
 squiggle_view_reference <- function(tips, seasons, top_n = 3) {
   n_seasons <- length(seasons)
+  view <- paste0(min(seasons), "-", max(seasons))
   per <- tips %>% filter(year %in% seasons, !is.na(correct)) %>%
-    group_by(source, season = year) %>%
-    summarise(games = n(), bits = sum(bits), err = sum(err), mae_n = sum(!is.na(err)),
-              .groups = "drop")
+    group_by(source, year) %>%
+    summarise(games = n(), bits = sum(bits), err_n = sum(!is.na(err)),
+              err_sum = sum(err, na.rm = TRUE), .groups = "drop")
   tot <- per %>% group_by(source) %>%
-    summarise(seasons = n(), games = sum(games), bits = sum(bits),
-              mae = sum(err, na.rm = TRUE) / sum(mae_n), .groups = "drop") %>%
-    filter(seasons == n_seasons)
+    summarise(n_years = n(), games = sum(games), bits = sum(bits),
+              mae = sum(err_sum) / sum(err_n),
+              mae_seasons = sum(err_n > 0), .groups = "drop") %>%
+    filter(n_years == n_seasons)
   top <- tot %>% arrange(desc(bits)) %>% slice_head(n = top_n) %>% pull(source)
-  tot %>% filter(source %in% c("Aggregate", "Punters", top)) %>%
+  tot %>% filter(source %in% c("Aggregate", "Punters", "PlusSixOne", top)) %>%
     arrange(desc(bits)) %>%
-    mutate(view = paste0(min(seasons), "-", max(seasons)),
-           note = if_else(source %in% top, "top 3 by bits", "")) %>%
+    mutate(view = view,
+           note = paste0(if_else(source %in% top, "top 3 by bits", ""),
+                         if_else(mae_seasons < n_seasons, paste0(" (MAE over ", mae_seasons, " seasons)"), ""))) %>%
     select(view, source, games, bits, mae, note)
 }
 
@@ -153,16 +157,20 @@ write_results_1b <- function(path = here::here("docs", "model-v2", "phase1b-resu
                 bootstrap_vs(runs[[r]], v1, ALL)) %>% mutate(vs = "v1")) %>%
       mutate(run = r, .before = 1)
   })) %>% relocate(vs, .after = run)
-  boot_ml <- bind_rows(lapply(intersect(c("1b_xgboost", "1b_glmnet"), names(runs)), function(r) {
-    bind_rows(bootstrap_vs(runs[[r]], runs$p1b_final, HELD_OUT),
-              bootstrap_vs(runs[[r]], runs$p1b_final, RECENT)) %>%
-      mutate(run = paste(r, "- p1b_final"), .before = 1)
+  ml_pairs <- list(`1bc_xgboost` = "p1b_coherent", `1bc_glmnet` = "p1b_coherent",
+                   `1b_xgboost` = "p1b_final", `1b_glmnet` = "p1b_final")
+  boot_ml <- bind_rows(lapply(intersect(names(ml_pairs), names(runs)), function(r) {
+    bb <- ml_pairs[[r]]
+    bind_rows(bootstrap_vs(runs[[r]], runs[[bb]], HELD_OUT),
+              bootstrap_vs(runs[[r]], runs[[bb]], RECENT),
+              bootstrap_vs(runs[[r]], runs[[bb]], ALL)) %>%
+      mutate(run = paste(r, "-", bb), .before = 1)
   }))
 
   # Ablation table: one row per run, with its tuning-window objective
   abl_runs <- intersect(c("combined", "vpv_venue", "vpv_state", "vpv_venue_state", "vpv_team", "vpv_mae",
                           "totals", "var1", "dist_normal", "dist_gamma", "tcop_4", "tcop_10",
-                          "p1b_final", "p1b_sims"), names(runs))
+                          "p1b_final", "p1b_sims", "p1b_coherent"), names(runs))
   cfg_of <- function(r) c(RUNS, RUNS_1B)[[r]]$config
   abl <- purrr::map_dfr(abl_runs, function(r) {
     j <- tuning_json(cfg_of(r))
@@ -177,12 +185,13 @@ write_results_1b <- function(path = here::here("docs", "model-v2", "phase1b-resu
            d_mae_vs_comb = b$d_mae %||% NA, mae_lo = b$mae_lo %||% NA, mae_hi = b$mae_hi %||% NA)
   })
 
-  bias_runs <- intersect(c("combined", "vpv_venue", "vpv_venue_state", "vpv_state", "vpv_team", "vpv_mae", "p1b_final"),
+  bias_runs <- intersect(c("combined", "vpv_venue", "vpv_venue_state", "vpv_state", "vpv_team", "vpv_mae",
+                           "p1b_final", "p1b_coherent"),
                          names(runs))
   hb_held <- home_bias_table(runs, bias_runs, HELD_OUT)
   hb_tune <- home_bias_table(runs, bias_runs, TUNE_SEASONS)
   ob <- overall_bias_table(runs, intersect(c("combined", "vpv_state", "vpv_team", "vpv_mae", "totals",
-                                              "p1b_final"), names(runs)))
+                                              "p1b_final", "p1b_coherent"), names(runs)))
   venue_bias <- purrr::imap_dfr(runs[bias_runs], function(d, r) {
     d %>% filter(season %in% HELD_OUT,
                  (home_team %in% c("West Coast", "Fremantle") & venue == "Perth Stadium") |
@@ -194,7 +203,7 @@ write_results_1b <- function(path = here::here("docs", "model-v2", "phase1b-resu
       mutate(run = r)
   }) %>% tidyr::pivot_wider(names_from = run, values_from = bias)
 
-  tot_runs <- intersect(c("combined", "totals", "p1b_final"), names(runs))
+  tot_runs <- intersect(c("combined", "totals", "p1b_coherent"), names(runs))
   tot_season <- purrr::imap_dfr(runs[tot_runs], function(d, r) {
     d %>% filter(season %in% 2000:2026) %>% group_by(season) %>%
       summarise(bias = mean(pred_home_score + pred_away_score - home_points - away_points),
@@ -210,23 +219,24 @@ write_results_1b <- function(path = here::here("docs", "model-v2", "phase1b-resu
                 .groups = "drop") %>% mutate(run = r)
   }) %>% tidyr::pivot_wider(names_from = run, values_from = bias, names_prefix = "total_bias_")
 
-  cal_runs <- intersect(c("combined", "p1b_final", "p1b_sims"), names(runs))
+  cal_runs <- intersect(c("combined", "p1b_final", "p1b_coherent"), names(runs))
   cal <- bind_rows(c(runs[cal_runs], list(v1 = v1))) %>% filter(season %in% HELD_OUT) %>%
     group_by(model) %>% group_modify(~ calibration_table(.x)) %>% ungroup()
 
   dist_runs <- intersect(c("combined", "var1", "dist_normal", "dist_gamma", "tcop_4", "tcop_10",
-                           "p1b_final", "p1b_sims"), names(runs))
+                           "p1b_final", "p1b_sims", "p1b_coherent"), names(runs))
   dist <- bind_rows(dist_table(runs, dist_runs, TUNE_SEASONS, "2000-2016 (tuning)"),
                     dist_table(runs, dist_runs, HELD_OUT, "2017-2026 (held out)"))
   covg <- coverage_table_1b(runs, dist_runs)
-  pit <- pit_table_1b(runs, intersect(c("combined", "p1b_final", "p1b_sims"), names(runs)))
+  pit <- pit_table_1b(runs, intersect(c("combined", "p1b_final", "p1b_coherent"), names(runs)))
   spread <- spread_table(runs, dist_runs)
 
+  rec <- runs$p1b_coherent %||% runs$p1b_final
   by_season <- all %>% filter(season %in% ALL,
-                              model %in% c(comb$model[1], runs$p1b_final$model[1], v1$model[1])) %>%
+                              model %in% c(comb$model[1], rec$model[1], v1$model[1])) %>%
     group_by(season, model) %>% group_modify(~ summarise_scores(.x)) %>% ungroup() %>%
     mutate(model = case_when(model == comb$model[1] ~ "combined",
-                             model == v1$model[1] ~ "v1", TRUE ~ "p1b_final")) %>%
+                             model == v1$model[1] ~ "v1", TRUE ~ "p1b")) %>%
     select(season, model, bits, mae) %>%
     tidyr::pivot_wider(names_from = model, values_from = c(bits, mae)) %>%
     left_join(ref %>% filter(source == "Aggregate") %>% select(season, aggregate_bits = bits, aggregate_mae = mae), by = "season") %>%
@@ -236,9 +246,9 @@ write_results_1b <- function(path = here::here("docs", "model-v2", "phase1b-resu
 
   cfgs <- c("combined", "vpv_venue", "vpv_state", "vpv_venue_state", "vpv_mae", "totals",
             "tails_gamma", "tails_invgamma", "dist_normal", "dist_gamma", "dist_invgamma",
-            "vpv_team", "p1b_totals", "p1b_final", "p1b_sims")
+            "vpv_team", "p1b_totals", "p1b_final", "p1b_sims", "p1b_coherent")
   cfgs <- cfgs[vapply(cfgs, function(c) !is.null(tuning_json(c)), TRUE)]
-  pnames <- c("k", "carry", "expansion", "mu_alpha", "mu_reset", "conv_alpha", "var_scale",
+  pnames <- c("k", "carry", "expansion", "mu_alpha", "mu_reset", "conv_alpha", "var_scale", "stretch",
               "k_final", "hga", "b_km", "b_tz", "b_rest", "v_exp", "conv_team_w", "conv_team_alpha",
               "vpv", "vpv_w", "vpv_n0", "vpv_decay", "tail_mix", "tail_shape")
   tuned <- purrr::map_dfc(setNames(cfgs, cfgs), function(cfg) {
@@ -270,7 +280,7 @@ write_results_1b <- function(path = here::here("docs", "model-v2", "phase1b-resu
     "## Bootstrap vs Phase 1 combined and vs v1 (per-game differences, resampled by round, 90% intervals)", "",
     "`d_bits` = total bits difference over the view; `d_mae` = MAE difference (negative is better).", "",
     fmt_table(boot, 3), "",
-    "## Residual ML layer on the Phase 1b backbone vs the backbone (bootstrap, 90% intervals)", "",
+    "## Residual ML layer on the Phase 1b backbones vs the backbone (bootstrap, 90% intervals)", "",
     fmt_table(boot_ml, 3), "",
     "## Home-margin bias by home team, 2017-2026 held out (mean predicted - actual margin, points)", "",
     fmt_table(hb_held, 2), "",
@@ -281,7 +291,7 @@ write_results_1b <- function(path = here::here("docs", "model-v2", "phase1b-resu
     fmt_table(ob, 3), "",
     "## Total-score bias by season (predicted - actual total)", "", fmt_table(tot_season, 2), "",
     "## Total-score bias by month, 2012-2026", "", fmt_table(tot_month, 2), "",
-    "## By season: Phase 1b final vs combined vs v1, with Squiggle reference lines", "",
+    "## By season: Phase 1b (coherent) vs combined vs v1, with Squiggle reference lines", "",
     fmt_table(by_season, 2), "",
     "## Calibration, 2017-2026 (favourite's probability vs how often it won)", "", fmt_table(cal, 3), "",
     "## Distribution scores (from 4,000 samples a game)", "",
@@ -295,10 +305,10 @@ write_results_1b <- function(path = here::here("docs", "model-v2", "phase1b-resu
     "## Tuned parameters (2000-2016)", "", fmt_table(tuned, 4), "",
     fmt_table(objs, 5)
   )
-  ml <- ML_1B_JSON
-  if (file.exists(ml)) {
+  for (ml in c(ML_1BC_JSON, ML_1B_JSON)) if (file.exists(ml)) {
     j <- jsonlite::read_json(ml, simplifyVector = TRUE)
-    lines <- c(lines, "", "## Residual ML layer on p1b_final: tuned hyper-parameters (season CV within 2000-2016)", "",
+    lines <- c(lines, "", paste0("## Residual ML layer on ", j$backbone,
+                                 ": tuned hyper-parameters (season CV within 2000-2016)"), "",
                fmt_table(purrr::imap_dfr(j[setdiff(names(j), "backbone")], ~ tibble(engine = .y,
                  hyper = paste(names(.x$best), signif(unlist(.x$best), 4), sep = "=", collapse = ", "),
                  cv_mae = .x$cv_mae, backbone_cv_mae = .x$backbone_cv_mae)), 3))
