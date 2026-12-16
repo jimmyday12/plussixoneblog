@@ -124,7 +124,10 @@ v1_elo_model <- function(params = V1_PARAMS, regress_preseason = FALSE,
         select(-home_venue_exp_v1, -away_venue_exp_v1) %>%
         left_join(ve, by = "game_id")
     }
-    prob <- round(env$predict_with_ratings(params, to_v1_frame(fixtures), ratings), 3)
+    # unname(): for an expansion team's first game (GWS 2012) the team isn't
+    # in the ratings yet, predict_with_ratings() fills in 1500 but leaves an
+    # NA name, which predict.lm() rejects.
+    prob <- round(unname(env$predict_with_ratings(params, to_v1_frame(fixtures), ratings)), 3)
     tibble(game_id = fixtures$game_id,
            prob_home = prob,
            pred_margin = round(env$calibrate_margin(prob, f$cal), 1))
