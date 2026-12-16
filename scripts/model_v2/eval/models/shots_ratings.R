@@ -69,7 +69,9 @@ SR_PARAMS <- list(
   var_scale     = 1,         # multiplies the fitted shot (or points) variance
   temperature   = 1,
   n_samples     = 4000,
-  seed          = 2027
+  seed          = 2027,
+  form_alpha    = 0.3,       # EW rate of the per-team residual "form" (ML layer only)
+  record        = FALSE      # keep a per-game log of pre-game features
 )
 
 sr_params <- function(...) modifyList(SR_PARAMS, list(...))
@@ -129,18 +131,28 @@ venue_term <- function(f, p, i = seq_len(f$n)) {
 sr_new_state <- function(n_teams) {
   list(att = numeric(n_teams), def = numeric(n_teams),
        catt = numeric(n_teams), cdef = numeric(n_teams),
+       fatt = numeric(n_teams), fdef = numeric(n_teams),
        seen = logical(n_teams), last = rep(-Inf, n_teams),
        mu = NA_real_, conv = NA_real_, season = NA_real_,
        # EW moments of pre-game residuals (game scale)
        W = 0, SE = 0, SE2 = 0, SR2 = 0, SRR = 0,
-       n_games = 0L)
+       n_games = 0L, log = list())
 }
+
+# Columns recorded per processed game when params$record is TRUE: the
+# pre-game backbone view of the game (all known before it started) plus its
+# result. Used as training data by the residual ML layer (residual_ml.R).
+SR_LOG_COLS <- c("game_id", "season", "round_key", "is_final", "len",
+                 "mh", "ma", "conv", "V", "att_h", "def_h", "att_a", "def_a",
+                 "form_att_h", "form_def_h", "form_att_a", "form_def_a",
+                 "km", "tz", "rest", "vexp", "exp_margin", "margin")
 
 sr_grow <- function(st, n_teams) {
   k <- n_teams - length(st$att)
   if (k > 0) {
     st$att <- c(st$att, numeric(k)); st$def <- c(st$def, numeric(k))
     st$catt <- c(st$catt, numeric(k)); st$cdef <- c(st$cdef, numeric(k))
+    st$fatt <- c(st$fatt, numeric(k)); st$fdef <- c(st$fdef, numeric(k))
     st$seen <- c(st$seen, logical(k)); st$last <- c(st$last, rep(-Inf, k))
   }
   st
@@ -168,6 +180,10 @@ sr_init_teams <- function(st, p, ids, team_names) {
 sr_process <- function(st, f, idx, p, team_names) {
   pts <- p$unit == "points"
   att <- st$att; def <- st$def; catt <- st$catt; cdef <- st$cdef
+  fatt <- st$fatt; fdef <- st$fdef; fa <- p$form_alpha
+  rec <- isTRUE(p$record)
+  if (rec) lg <- matrix(NA_real_, length(idx), length(SR_LOG_COLS),
+                        dimnames = list(NULL, SR_LOG_COLS))
   seen <- st$seen; last <- st$last
   mu <- st$mu; conv <- st$conv; season <- st$season
   W <- st$W; SE <- st$SE; SE2 <- st$SE2; SR2 <- st$SR2; SRR <- st$SRR
@@ -198,10 +214,20 @@ sr_process <- function(st, f, idx, p, team_names) {
     rh <- yh - mh; ra <- ya - ma
     W <- dec * W + 1; SE <- dec * SE + mh + ma; SE2 <- dec * SE2 + mh^2 + ma^2
     SR2 <- dec * SR2 + rh^2 + ra^2; SRR <- dec * SRR + rh * ra
+    if (rec) {
+      cc <- if (pts) NA_real_ else conv
+      em <- if (pts) mh - ma else (1 + 5 * cc) * (mh - ma)
+      lg[j, ] <- c(f$game_id[i], s, f$round_key[i], isTRUE(f$is_final[i]), len,
+                   mh, ma, cc, V[j], att[h], def[h], att[a], def[a],
+                   fatt[h], fdef[h], fatt[a], fdef[a],
+                   f$km[i], f$tz[i], f$rest[i], f$vexp[i], em, f$hp[i] - f$ap[i])
+    }
     K <- p$k * (if (isTRUE(f$is_final[i])) p$k_final else 1)
     eh <- yh / len - Eh; ea <- ya / len - Ea
     att[h] <- att[h] + K * eh; def[a] <- def[a] - K * eh
     att[a] <- att[a] + K * ea; def[h] <- def[h] - K * ea
+    fatt[h] <- fatt[h] + fa * (eh - fatt[h]); fdef[a] <- fdef[a] + fa * (-eh - fdef[a])
+    fatt[a] <- fatt[a] + fa * (ea - fatt[a]); fdef[h] <- fdef[h] + fa * (-ea - fdef[h])
     act <- seen & last >= s - 1
     att[act] <- att[act] - mean(att[act]); def[act] <- def[act] - mean(def[act])
     mu <- mu + p$mu_alpha * ((yh + ya) / (2 * len) - mu)
@@ -215,6 +241,8 @@ sr_process <- function(st, f, idx, p, team_names) {
     }
   }
   st$att <- att; st$def <- def; st$catt <- catt; st$cdef <- cdef
+  st$fatt <- fatt; st$fdef <- fdef
+  if (rec) st$log[[length(st$log) + 1]] <- lg
   st$seen <- seen; st$last <- last; st$mu <- mu; st$conv <- conv
   st$season <- season
   st$W <- W; st$SE <- SE; st$SE2 <- SE2; st$SR2 <- SR2; st$SRR <- SRR
@@ -279,7 +307,13 @@ sr_predict_moments <- function(st, f, idx, p, team_names) {
        mean_margin = ph - pa, sd_margin = msd,
        prob_normal = pnorm((ph - pa) / msd),
        size = dp$size, sd = dp$sd, rho = dp$rho, len = len,
-       att_h = st$att[h], def_h = st$def[h], att_a = st$att[a], def_a = st$att[a] * 0 + st$def[a])
+       conv = st$conv, V = V,
+       att_h = st$att[h], def_h = st$def[h], att_a = st$att[a], def_a = st$def[a],
+       form_att_h = st$fatt[h], form_def_h = st$fdef[h],
+       form_att_a = st$fatt[a], form_def_a = st$fdef[a],
+       km = f$km[idx], tz = f$tz[idx], rest = f$rest[idx], vexp = f$vexp[idx],
+       round_key = f$round_key[idx], is_final = f$is_final[idx],
+       season = f$season[idx])
 }
 
 # Simulate n (home, away) scores for one game. Reproducible: the seed is
@@ -389,6 +423,7 @@ shots_ratings_model <- function(params = SR_PARAMS, name = "Shots ratings",
     out
   })
   m$params <- p
+  m$travel <- travel
   m$state <- function() list(state = cache$state, teams = teams)
   m
 }
