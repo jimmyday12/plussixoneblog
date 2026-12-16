@@ -13,11 +13,12 @@
 #   no_conv       no conversion layer: shots only, fixed league conversion
 #   team_conv     team-level conversion (shrunk) instead of the league mean
 #   combined      venue (a)+(b) and team-level conversion
+#   final         combined + adaptive home advantage (the recommended backbone)
 #   temperature   main + a logit temperature fitted on 2000-2016
 #   ml_tune       tune the residual layer's hyper-parameters (2000-2016)
 #   xgboost       backbone + xgboost residual layer (tidymodels)
 #   glmnet        backbone + glmnet residual layer (tidymodels)
-#                 (backbone: ML_BACKBONE, default "combined")
+#                 (backbone: ML_BACKBONE, default "final")
 # Writes per-game backtests to data_files/model_v2/backtests/shots_<run>.parquet
 # (no samples; PIT/coverage per game in shots_<run>_dist.parquet) and the
 # generated tables to docs/model-v2/phase1-shots-results.md.
@@ -32,7 +33,7 @@ RECENT   <- 2021:2026
 ALL      <- 2012:2026
 
 # Backbone the residual ML layer sits on: chosen by 2000-2016 tuning loss.
-ML_BACKBONE <- Sys.getenv("ML_BACKBONE", "combined")
+ML_BACKBONE <- Sys.getenv("ML_BACKBONE", "final")
 
 RUNS <- list(
   main        = list(config = "main", seasons = 2000:2026, label = "Shots ratings"),
@@ -41,7 +42,8 @@ RUNS <- list(
   points      = list(config = "points", seasons = ALL, label = "Points ratings"),
   no_conv     = list(config = "no_conv", seasons = ALL, label = "Shots only, fixed conversion"),
   team_conv   = list(config = "team_conv", seasons = ALL, label = "Shots, team conversion"),
-  combined    = list(config = "combined", seasons = 2000:2026, label = "Shots, venue (a)+(b), team conversion")
+  combined    = list(config = "combined", seasons = 2000:2026, label = "Shots, venue (a)+(b), team conversion"),
+  final       = list(config = "final", seasons = 2000:2026, label = "Shots, venue (a)+(b), team conv, adaptive HGA")
 )
 
 backtest_path <- function(run, suffix = "") {
@@ -196,6 +198,7 @@ write_results <- function(path = here::here("docs", "model-v2", "phase1-shots-re
     filter(model == "v1 Elo (preseason fix)")
   all <- bind_rows(c(runs, list(v1 = v1)))
   main <- runs$main
+  final <- runs$final %||% runs$combined %||% main   # the recommended backbone
 
   views <- views_table(all)
 
@@ -208,7 +211,7 @@ write_results <- function(path = here::here("docs", "model-v2", "phase1-shots-re
       mutate(model = paste(runs[[r]]$model[1], "- main"), .before = 1)
   }))
 
-  by_season <- all %>% filter(season %in% ALL, model %in% c(main$model[1], v1$model[1])) %>%
+  by_season <- all %>% filter(season %in% ALL, model %in% c(main$model[1], final$model[1], v1$model[1])) %>%
     group_by(season, model) %>% group_modify(~ summarise_scores(.x)) %>% ungroup() %>%
     select(season, model, bits, mae) %>%
     tidyr::pivot_wider(names_from = model, values_from = c(bits, mae))
@@ -221,7 +224,7 @@ write_results <- function(path = here::here("docs", "model-v2", "phase1-shots-re
                 summarise(best_bits = max(bits), best_source = first(source), .groups = "drop"), by = "season") %>%
     left_join(ref %>% group_by(season) %>% summarise(best_mae = min(mae, na.rm = TRUE), .groups = "drop"), by = "season")
   # Where the main model would have ranked on Squiggle (bits), held-out seasons
-  rank_tbl <- main %>% filter(season %in% HELD_OUT) %>% group_by(season) %>%
+  rank_tbl <- final %>% filter(season %in% HELD_OUT) %>% group_by(season) %>%
     summarise(bits = sum(bits), mae = mean(abs_err), .groups = "drop") %>%
     left_join(tips %>% filter(year %in% HELD_OUT, !is.na(correct)) %>%
                 group_by(season = year, source) %>% summarise(b = sum(bits), e = mean(err), .groups = "drop") %>%
@@ -233,12 +236,12 @@ write_results <- function(path = here::here("docs", "model-v2", "phase1-shots-re
 
   ref_tot <- ref %>% filter(source %in% c("Aggregate", "Punters", "PlusSixOne")) %>%
     group_by(source) %>% filter(n() == length(HELD_OUT)) %>%
-    summarise(mae = weighted.mean(mae, games, na.rm = TRUE), games = sum(games), bits = sum(bits),
-              mae_seasons = sum(!is.na(mae)), .groups = "drop")
+    summarise(mae_seasons = sum(!is.na(mae)), mae = weighted.mean(mae, games, na.rm = TRUE),
+              games = sum(games), bits = sum(bits), .groups = "drop")
 
   calib <- function(d, s) d %>% filter(season %in% s) %>% group_by(model) %>%
     group_modify(~ calibration_table(.x)) %>% ungroup()
-  cal <- calib(bind_rows(main, runs$temperature, v1), HELD_OUT)
+  cal <- calib(bind_rows(main, final, runs$temperature, v1), HELD_OUT)
 
   covg <- purrr::imap_dfr(runs, function(d, r) {
     dd <- read_cache(backtest_path(r, "_dist")) %>%
@@ -251,8 +254,9 @@ write_results <- function(path = here::here("docs", "model-v2", "phase1-shots-re
              margin = c(mean(x$cover_margin_0.5), mean(x$cover_margin_0.8), mean(x$cover_margin_0.95)))
     })
   })
-  pit <- read_cache(backtest_path("main", "_dist")) %>%
-    inner_join(main %>% select(game_id, season), by = "game_id") %>%
+  final_run <- names(runs)[vapply(runs, function(d) identical(d$model[1], final$model[1]), TRUE)][1]
+  pit <- read_cache(backtest_path(final_run, "_dist")) %>%
+    inner_join(final %>% select(game_id, season), by = "game_id") %>%
     filter(season %in% ALL) %>%
     tidyr::pivot_longer(starts_with("pit_"), names_to = "what", values_to = "pit") %>%
     mutate(decile = cut(pit, seq(0, 1, 0.1), include.lowest = TRUE)) %>%
@@ -273,7 +277,7 @@ write_results <- function(path = here::here("docs", "model-v2", "phase1-shots-re
               actual_score_cor = cor(home_points - pred_home_score, away_points - pred_away_score),
               sim_draw_rate = mean(sim_draw), actual_draw_rate = mean(result == 0.5),
               .groups = "drop")
-  sva <- bind_rows(lapply(runs[intersect(names(runs), c("main", "points", "no_conv"))], sim_vs_actual))
+  sva <- bind_rows(lapply(runs[intersect(names(runs), c("main", "combined", "final", "points", "no_conv"))], sim_vs_actual))
 
   cfgs <- unique(purrr::map_chr(RUNS, "config"))
   cfgs <- cfgs[file.exists(v2_data_dir("tuning", paste0("shots_", cfgs, ".json")))]
@@ -300,15 +304,16 @@ write_results <- function(path = here::here("docs", "model-v2", "phase1-shots-re
     fmt_table(boot, 3), "",
     "## Ablations vs the main model (bootstrap, 90% intervals)", "",
     fmt_table(boot_main_vs, 3), "",
-    "## By season: main vs v1, with Squiggle reference lines", "",
+    "## By season: main and combined vs v1, with Squiggle reference lines", "",
     fmt_table(by_season, 2), "",
     "## Squiggle reference totals, 2017-2026", "", fmt_table(ref_tot, 2), "",
-    "## Where the main model would have ranked on Squiggle (held-out seasons)", "",
+    paste0("## Where ", final$model[1], " would have ranked on Squiggle (held-out seasons)"), "",
+    "Rank among every Squiggle source that season (Squiggle's own game counts; ours are all games).", "",
     fmt_table(rank_tbl, 2), "",
     "## Calibration, 2017-2026 (favourite's probability vs how often it won)", "",
     fmt_table(cal, 3), "",
     "## Interval coverage of simulated scores", "", fmt_table(covg, 3), "",
-    "## PIT deciles, main model 2012-2026 (each should be 0.10)", "", fmt_table(pit, 3), "",
+    paste0("## PIT deciles, ", final$model[1], ", 2012-2026 (each should be 0.10)"), "", fmt_table(pit, 3), "",
     "## Simulated vs actual spread", "",
     "`actual_*_sd` is the RMS of (actual - predicted mean); `sim_*_sd` is the RMS of the per-game simulated SDs.", "",
     fmt_table(sva, 3), "",

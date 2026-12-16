@@ -157,7 +157,8 @@ test_that("ablation switches run and give sensible outputs", {
   m <- TD$m
   for (pars in list(list(unit = "points", hga = 5), list(conv_layer = FALSE),
                     list(venue = "v1", v_exp = 1), list(dist = "normal"),
-                    list(conv_team_w = 0.5), list(temperature = 1.2))) {
+                    list(conv_team_w = 0.5), list(temperature = 1.2),
+                    list(hga_alpha = 0.01, venue = "both", v_exp = 0.8))) {
     mod <- shots_ratings_model(modifyList(SMALL, pars), travel = TD$travel)
     out <- walk_forward(mod, m %>% filter(season <= 2011), seasons = 2011,
                         mode = "round", verbose = FALSE) %>% filter(round_number <= 2)
@@ -192,4 +193,20 @@ test_that("residual ML layer trains only on earlier seasons", {
   # the adjusted median margin is the backbone's median plus the adjustment
   sm <- vapply(a$score_samples, function(s) median(s[, 1] - s[, 2]), numeric(1))
   expect_equal(a$pred_margin, sm, tolerance = 1e-8)
+})
+
+test_that("the adaptive home advantage learns from history only", {
+  m <- TD$m %>% filter(!is.na(result)) %>% arrange(date, game_id)
+  pars <- modifyList(SMALL, list(hga_alpha = 0.01))
+  mod <- shots_ratings_model(pars, travel = TD$travel, samples = FALSE)
+  h <- m %>% filter(season <= 2011)
+  mod$predict(h, m %>% filter(season == 2012) %>% slice(1) %>% select(-any_of(RESULT_COLS)),
+              list(season = 2012))
+  st <- mod$state()$state
+  expect_true(is.finite(st$hadj) && st$hadj != 0)
+  # replaying the same history from scratch gives the same drifted value
+  mod2 <- shots_ratings_model(pars, travel = TD$travel, samples = FALSE)
+  mod2$predict(h, m %>% filter(season == 2012) %>% slice(1) %>% select(-any_of(RESULT_COLS)),
+               list(season = 2012))
+  expect_identical(mod2$state()$state$hadj, st$hadj)
 })

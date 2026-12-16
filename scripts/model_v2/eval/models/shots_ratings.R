@@ -9,7 +9,10 @@
 #   E_h = mu + A_h - D_a + V/2        E_a = mu + A_a - D_h - V/2
 # mu is the league mean shots per team-game (an exponentially weighted
 # average, updated after every game) and V is the venue/travel term in
-# shots (see venue_term()). After each game, with e = actual - expected:
+# shots (see venue_term()) plus, if hga_alpha > 0, an adaptive home
+# advantage h_t: after each game h_t += hga_alpha x (e_h - e_a), so the
+# home-ground effect can drift (it has fallen from ~9 to ~6 points a game
+# since 2000). After each game, with e = actual - expected:
 #   A_h += K e_h,  D_a -= K e_h,  A_a += K e_a,  D_h -= K e_a
 # then A and D are re-centred on the active teams, so the level lives in mu
 # only. K = k, times k_final in finals. Between seasons, A and D shrink
@@ -60,6 +63,7 @@ SR_PARAMS <- list(
   b_km          = 0,         # per 1000 km travelled (away minus home)
   b_tz          = 0,         # per hour of time zones crossed (away minus home)
   b_rest        = 0,         # per day of rest (home minus away, capped +-7)
+  hga_alpha     = 0,         # EW rate of the adaptive home advantage (0 = fixed)
   conv_layer    = TRUE,
   conv_fixed    = 0.53,      # conv_layer = FALSE: fixed conversion
   conv_team_w   = 0,
@@ -133,7 +137,7 @@ sr_new_state <- function(n_teams) {
        catt = numeric(n_teams), cdef = numeric(n_teams),
        fatt = numeric(n_teams), fdef = numeric(n_teams),
        seen = logical(n_teams), last = rep(-Inf, n_teams),
-       mu = NA_real_, conv = NA_real_, season = NA_real_,
+       mu = NA_real_, conv = NA_real_, season = NA_real_, hadj = 0,
        # EW moments of pre-game residuals (game scale)
        W = 0, SE = 0, SE2 = 0, SR2 = 0, SRR = 0,
        n_games = 0L, log = list())
@@ -186,6 +190,7 @@ sr_process <- function(st, f, idx, p, team_names) {
                         dimnames = list(NULL, SR_LOG_COLS))
   seen <- st$seen; last <- st$last
   mu <- st$mu; conv <- st$conv; season <- st$season
+  hadj <- st$hadj %||% 0; ha <- p$hga_alpha %||% 0
   W <- st$W; SE <- st$SE; SE2 <- st$SE2; SR2 <- st$SR2; SRR <- st$SRR
   dec <- p$disp_decay
   V <- venue_term(f, p, idx)
@@ -208,8 +213,9 @@ sr_process <- function(st, f, idx, p, team_names) {
     ya <- if (pts) f$ap[i] else f$as[i]
     if (is.na(mu)) mu <- (yh + ya) / (2 * len)
     if (!pts && is.na(conv)) conv <- (f$hg[i] + f$ag[i]) / (yh + ya)
-    Eh <- mu + att[h] - def[a] + V[j] / 2
-    Ea <- mu + att[a] - def[h] - V[j] / 2
+    Vj <- V[j] + hadj
+    Eh <- mu + att[h] - def[a] + Vj / 2
+    Ea <- mu + att[a] - def[h] - Vj / 2
     mh <- Eh * len; ma <- Ea * len
     rh <- yh - mh; ra <- ya - ma
     W <- dec * W + 1; SE <- dec * SE + mh + ma; SE2 <- dec * SE2 + mh^2 + ma^2
@@ -218,7 +224,7 @@ sr_process <- function(st, f, idx, p, team_names) {
       cc <- if (pts) NA_real_ else conv
       em <- if (pts) mh - ma else (1 + 5 * cc) * (mh - ma)
       lg[j, ] <- c(f$game_id[i], s, f$round_key[i], isTRUE(f$is_final[i]), len,
-                   mh, ma, cc, V[j], att[h], def[h], att[a], def[a],
+                   mh, ma, cc, Vj, att[h], def[h], att[a], def[a],
                    fatt[h], fdef[h], fatt[a], fdef[a],
                    f$km[i], f$tz[i], f$rest[i], f$vexp[i], em, f$hp[i] - f$ap[i])
     }
@@ -231,6 +237,7 @@ sr_process <- function(st, f, idx, p, team_names) {
     act <- seen & last >= s - 1
     att[act] <- att[act] - mean(att[act]); def[act] <- def[act] - mean(def[act])
     mu <- mu + p$mu_alpha * ((yh + ya) / (2 * len) - mu)
+    hadj <- hadj + ha * (eh - ea)
     if (!pts) {
       ch <- if (yh > 0) f$hg[i] / yh - conv else 0
       ca <- if (ya > 0) f$ag[i] / ya - conv else 0
@@ -244,6 +251,7 @@ sr_process <- function(st, f, idx, p, team_names) {
   st$fatt <- fatt; st$fdef <- fdef
   if (rec) st$log[[length(st$log) + 1]] <- lg
   st$seen <- seen; st$last <- last; st$mu <- mu; st$conv <- conv
+  st$hadj <- hadj
   st$season <- season
   st$W <- W; st$SE <- SE; st$SE2 <- SE2; st$SR2 <- SR2; st$SRR <- SRR
   st$n_games <- st$n_games + length(idx)
@@ -274,7 +282,7 @@ sr_predict_moments <- function(st, f, idx, p, team_names) {
   st <- sr_regress(st, p, s)
   st <- sr_init_teams(st, p, c(f$h[idx], f$a[idx]), team_names)
   h <- f$h[idx]; a <- f$a[idx]; len <- f$len[idx]
-  V <- venue_term(f, p, idx)
+  V <- venue_term(f, p, idx) + (st$hadj %||% 0)
   mh <- (st$mu + st$att[h] - st$def[a] + V / 2) * len
   ma <- (st$mu + st$att[a] - st$def[h] - V / 2) * len
   mh <- pmax(mh, 1); ma <- pmax(ma, 1)
