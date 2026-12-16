@@ -38,21 +38,21 @@ b2_lineup_frame <- function(travel, n) {
          ndeb_h = col("n_debut", "h"), ndeb_a = col("n_debut", "a"))
 }
 
-b2_spec <- function(engine, hyper = NULL) {
+b2_spec <- function(engine, hyper = NULL, intercept = TRUE) {
   spec <- if (engine == "xgboost") {
     boost_tree(trees = tune(), tree_depth = tune(), learn_rate = tune(),
                min_n = tune(), sample_size = tune(), mtry = tune()) %>%
       set_engine("xgboost", nthread = 1) %>% set_mode("regression")
-  } else linear_reg(penalty = tune(), mixture = tune()) %>% set_engine("glmnet")
+  } else linear_reg(penalty = tune(), mixture = tune()) %>% set_engine("glmnet", intercept = intercept)
   if (!is.null(hyper)) spec <- finalize_model(spec, tibble::as_tibble(hyper))
   spec
 }
 
-b2_workflow <- function(d, engine, hyper = NULL) {
+b2_workflow <- function(d, engine, hyper = NULL, intercept = TRUE) {
   workflow() %>%
     add_recipe(recipe(resid ~ ., data = d %>% select(all_of(c(B2_FEATURES, "resid")))) %>%
                  step_zv(all_predictors()) %>% step_normalize(all_predictors())) %>%
-    add_model(b2_spec(engine, hyper))
+    add_model(b2_spec(engine, hyper, intercept))
 }
 
 # Training rows: the backbone's pass log joined to the lineup features.
@@ -89,7 +89,7 @@ tune_b2 <- function(d, engine, grid_size = 30, seed = 2027) {
 
 # Harness model: the backbone plus the B2 adjustment d (points) on its
 # simulated margins (home + d/2, away - d/2), as residual_ml_model().
-b2_model <- function(base_params, engine, hyper, travel, n, name = "B2") {
+b2_model <- function(base_params, engine, hyper, travel, n, name = "B2", intercept = TRUE) {
   bp <- modifyList(base_params, list(record = TRUE, lineup = "none"))
   bb <- shots_ratings_model(bp, name = "backbone", travel = travel, keep_samples = TRUE)
   lf <- b2_lineup_frame(travel, n)
@@ -102,7 +102,7 @@ b2_model <- function(base_params, engine, hyper, travel, n, name = "B2") {
       tr <- tryCatch(b2_training_frame(bb$state()$state, travel, n) %>% filter(season < context$season),
                      error = function(e) NULL)
       fits[[key]] <- if (!is.null(tr) && nrow(tr) >= 100)
-        tryCatch(fit(b2_workflow(tr, engine, hyper), tr %>% select(all_of(c(B2_FEATURES, "resid")))),
+        tryCatch(fit(b2_workflow(tr, engine, hyper, intercept), tr %>% select(all_of(c(B2_FEATURES, "resid")))),
                  error = function(e) NULL) else NULL
     }
     nd <- tibble(game_id = out$game_id, exp_margin = out$mean_margin) %>%

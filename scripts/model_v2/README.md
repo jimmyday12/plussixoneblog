@@ -157,3 +157,7 @@ Write-up: `docs/model-v2/phase2-layer-b.md`; generated tables:
 - `run_shots_backtest.R`: `p2_rules` (saves `tuning/shots_p2_rules.json`),
   `RUNS_2`, `p2_b2_tune`, `p2_b2`, the flagged diagnostic `p2_wfbeta`, and
   `report_2` (`report_phase2.R`).
+- `eval/shadow_2027.R`: the v2 production config (`v2_production_params()`,
+  `tuning/v2_production.json`), the pre-registered 2027 shadow configs
+  (`SHADOW_2027`) and decision rules (`shadow_midseason()`,
+  `shadow_end_of_season()`); see `docs/model-v2/phase2-preregistration-2027.md`.

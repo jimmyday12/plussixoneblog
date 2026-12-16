@@ -148,7 +148,8 @@ SR_PARAMS <- list(
   lineup        = "none",    # prediction-time lineup level: "none", "named" or "expected"
   beta_lu       = 0,         # shots per rating point of (L_home - L_away), named lineups
   beta_lu_exp   = NA,        # the same for the expected-lineup level (NA: beta_lu)
-  lu_n          = 8          # typical-22 window (games); lineup columns lu_*_<n>_h/_a
+  lu_n          = 8,         # typical-22 window (games); lineup columns lu_*_<n>_h/_a
+  lu_cap        = Inf        # |L_home - L_away| is clamped to this (rating points)
 )
 
 sr_params <- function(...) modifyList(SR_PARAMS, list(...))
@@ -287,8 +288,10 @@ sr_lineup_term <- function(f, p, i = seq_len(f$n)) {
       a <- f$lu[[paste0("lu_", level, "_", p$lu_n, "_a")]]
       if (is.null(h) || is.null(a)) rep(NA_real_, n) else as.numeric(h[i]) - as.numeric(a[i])
     }
-    dn <- if (lvl == "named") get("named") else rep(NA_real_, n)
-    de <- get("exp")
+    cap <- p$lu_cap %||% Inf
+    clamp <- function(x) pmin(pmax(x, -cap), cap)
+    dn <- clamp(if (lvl == "named") get("named") else rep(NA_real_, n))
+    de <- clamp(get("exp"))
     be <- if (is.na(p$beta_lu_exp %||% NA)) p$beta_lu else p$beta_lu_exp
     src <- ifelse(!is.na(dn), "named", ifelse(!is.na(de), "expected", "none"))
     term <- ifelse(!is.na(dn), p$beta_lu * dn, ifelse(!is.na(de), be * de, 0))

@@ -339,6 +339,14 @@ recent. But that choice would be made on test seasons, so it needs to be an
 explicit, flagged decision by the model owner, not something this analysis
 selects.
 
+**Decision taken (16 December 2026):** the recommendation above has been
+adopted. The production config is fixed in `eval/shadow_2027.R`
+(`v2_production_params()`, saved to `tuning/v2_production.json`). The 2027
+shadow alternatives and the mid-season and end-of-season rules are
+pre-registered in `phase2-preregistration-2027.md`. Two new switches support
+them, both off by default: `lu_cap` in `shots_ratings.R` and
+`intercept = FALSE` for B2.
+
 ## 12. What is needed before Round 1 (17 March 2027)
 
 1. **Data feed (Layer B inputs).**

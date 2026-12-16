@@ -201,3 +201,24 @@ test_that("B2 trains on lineup rows from 2013 on, never on the season it predict
   expect_true(all(tr$season >= B2_TRAIN_FROM))
   expect_false(anyNA(tr[, B2_FEATURES]))
 })
+
+test_that("lu_cap clamps the lineup delta and its default changes nothing", {
+  f <- sr_features(TD2$games, TD2$travel_lu, function(x) match(x, sort(unique(c(TD2$games$home_team, TD2$games$away_team)))))
+  p <- modifyList(SR_PARAMS, list(lineup = "named", beta_lu = 0.25, lu_n = 8))
+  a <- sr_lineup_term(f, p); b <- sr_lineup_term(f, modifyList(p, list(lu_cap = 3)))
+  expect_identical(sr_lineup_term(f, modifyList(p, list(lu_cap = Inf)))$term, a$term)
+  expect_true(all(abs(b$term) <= 0.25 * 3 + 1e-12))
+  expect_gt(sum(abs(a$term) > 0.75 + 1e-9), 0)
+})
+
+test_that("the production config is the Phase 2 chain run, and shadow configs are fixed", {
+  skip_if_not(file.exists(v2_data_dir("tuning", "shots_p2_rules.json")))
+  source(here::here("scripts", "model_v2", "eval", "shadow_2027.R"), local = TRUE)
+  p <- v2_production_params()
+  expect_identical(p$lineup, "named"); expect_identical(p$fast, "none"); expect_equal(p$width_wf, 10)
+  expect_equal(p$beta_lu, tuned_params("p2_b1_noform")$beta_lu)
+  expect_equal(p$beta_lu_exp, tuned_params("p2_b1_exp")$beta_lu_exp)
+  expect_identical(SHADOW_2027$layer_a$params()$lineup, "none")
+  expect_equal(SHADOW_2027$b1_half$params()$beta_lu, 0.5 * p$beta_lu)
+  expect_equal(SHADOW_2027$b1_cap12$params()$lu_cap, 12)
+})
