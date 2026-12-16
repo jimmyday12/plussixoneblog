@@ -340,6 +340,34 @@ p2_b2_run <- function(matches, travel_lu) {
   save_run(s, "p2_b2")
 }
 
+# ⚑ Diagnostic, added after the held-out results were seen (the realised
+# lineup slope falls after 2018): B1 with beta re-fitted at each season start
+# on the trailing four seasons' walk-forward log loss (2012 on), everything
+# else as B1. Each season's beta uses completed seasons only. Not a
+# candidate; it is reported to show whether the held-out shortfall is beta
+# drift.
+p2_wfbeta_run <- function(matches, travel_lu, L = 4) {
+  b1 <- modifyList(tuned_params(p2_rules()$b1_config), WF10)
+  prep <- sr_prepare(matches, travel_lu)
+  mods <- new.env(); betas <- list()
+  mod <- new_model("Layer B1, walk-forward beta (diagnostic)", function(history, fixtures, context) {
+    key <- as.character(context$season)
+    if (is.null(mods[[key]])) {
+      tr <- max(2012, context$season - L):(context$season - 1)
+      fp <- modifyList(b1, list(width_wf = 0))
+      bb <- optimize(function(b) sr_fast_loss(prep, modifyList(fp, list(beta_lu = b)), tr), c(-0.1, 0.6), tol = 1e-4)$minimum
+      betas[[key]] <<- bb
+      rm(list = ls(mods), envir = mods)
+      mods[[key]] <- shots_ratings_model(modifyList(b1, list(beta_lu = bb)), travel = travel_lu)
+    }
+    mods[[key]]$predict(history, fixtures, context)
+  })
+  s <- walk_forward(mod, matches, seasons = P2_ALL, mode = "round", verbose = FALSE)
+  jsonlite::write_json(list(beta_by_season = betas, trailing = L), v2_data_dir("tuning", "shots_p2_wfbeta.json"),
+                       auto_unbox = TRUE, pretty = TRUE, digits = 8)
+  save_run(s, "p2_wfbeta")
+}
+
 # Rule B2 (written before the B2 run): B2 is adopted over its base (p2_a)
 # if the round-block bootstrap of its per-game log-loss gain on the harness
 # rows of 2014-2016 (2013 has no fit) has a 90% lower bound above 0. If both
@@ -579,6 +607,7 @@ if (sys.nframe() == 0) {
     }
     else if (a == "p2_b2_tune") p2_b2_tune(matches, travel_lu)
     else if (a == "p2_b2") p2_b2_run(matches, travel_lu)
+    else if (a == "p2_wfbeta") p2_wfbeta_run(matches, travel_lu)
     else if (a == "report_2") { source(here::here("scripts", "model_v2", "eval", "report_phase2.R")); r <- write_results_2(); print(r$views, n = 200, width = 200) }
     else if (a == "width_choice") {
       w <- choose_width(sr_prepare(matches, travel))

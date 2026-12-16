@@ -277,3 +277,19 @@ load_lineup_features <- function(refresh = FALSE) {
 add_lineups <- function(travel, lf = load_lineup_features()) {
   travel %>% select(-starts_with("lu_")) %>% left_join(lf, by = "game_id")
 }
+
+# Production entry point: features for the games to predict, never an error.
+# Any failure (player stats or lineup fetch, team-name mismatch, a bug)
+# returns only game_id, so add_lineups() gives NA and every game falls back
+# to level (iii), Layer A. A missing named team for one game gives level (ii)
+# for that game (lu_side_features), a team with no previous game level (iii).
+lineup_features_safe <- function(pg, games, vp = lu_value_params()) {
+  tryCatch({
+    lf <- lineup_features(pg, games, vp)
+    if (!nrow(lf) || !"game_id" %in% names(lf)) stop("no lineup features")
+    lf
+  }, error = function(e) {
+    message("lineup features failed, falling back to Layer A: ", conditionMessage(e))
+    tibble(game_id = games$game_id)
+  })
+}

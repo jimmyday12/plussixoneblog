@@ -7,7 +7,8 @@
 #   Rscript scripts/model_v2/eval/run_shots_backtest.R report_2
 
 TUNE_2 <- 2013:2016
-P2_RUNS <- c("p2_a", "p2_b1", "p2_b1_exp", "p2_b1_none", "p2_prod", "p2_b2", "p2_n4", "p2_n8", "p2_n16")
+P2_RUNS <- c("p2_a", "p2_b1", "p2_b1_exp", "p2_b1_none", "p2_prod", "p2_b2", "p2_n4", "p2_n8", "p2_n16",
+             "p2_wfbeta")   # p2_wfbeta: ⚑ diagnostic added after the held-out results
 P2_REF_RUNS <- c("combined", "p1b_final", "p1c_final", "p1c_sims_wf")
 
 load_runs_2 <- function() {
@@ -98,8 +99,8 @@ write_results_2 <- function(path = here::here("docs", "model-v2", "phase2-result
     ho <- s(HELD_OUT); re <- s(RECENT); tu <- s(TUNE_2)
     b <- if (r == "p2_a") NULL else bootstrap_vs(runs[[r]], runs$p2_a, HELD_OUT)
     br <- if (r == "p2_a") NULL else bootstrap_vs(runs[[r]], runs$p2_a, RECENT)
-    cfg <- rl[[r]]$config
-    cfg <- if (is.function(cfg)) cfg() else cfg %||% ""
+    cfg <- rl[[r]]$config %||% (if (r == "p2_wfbeta") "⚑ diagnostic" else "")
+    cfg <- if (is.function(cfg)) cfg() else cfg
     tibble(run = r, config = cfg, tune_bits = tu$bits, tune_log_loss = sprintf("%.5f", tu$log_loss),
            held_bits = ho$bits, held_mae = ho$mae, held_score_rmse = ho$score_rmse,
            recent_bits = re$bits, recent_mae = re$mae,
@@ -175,6 +176,14 @@ write_results_2 <- function(path = here::here("docs", "model-v2", "phase2-result
               applied_pts_per_rp = unname(coef(lm(I(lu_term) ~ 0 + dL))[1]) * 3.6,
               cor = cor(resid, dL, use = "complete"), d_bits_b1 = sum(bits_b1 - bits_a), .groups = "drop")
 
+  wfb <- if (file.exists(v2_data_dir("tuning", "shots_p2_wfbeta.json"))) {
+    j <- jsonlite::read_json(v2_data_dir("tuning", "shots_p2_wfbeta.json"), simplifyVector = TRUE)
+    tibble(season = as.integer(names(j$beta_by_season)), beta_lu = unlist(j$beta_by_season)) %>%
+      left_join(slope %>% select(season, slope_pts_per_rp, d_bits_b1), by = "season") %>%
+      left_join(runs$p2_wfbeta %>% inner_join(runs$p2_a %>% select(game_id, bits_a = bits), by = "game_id") %>%
+                  group_by(season) %>% summarise(d_bits_wfbeta = sum(bits - bits_a), .groups = "drop"), by = "season")
+  } else NULL
+
   # ── Calibration and distribution ──
   cal_runs <- intersect(c("p1c_final", "p2_a", "p2_b1", "p2_b2", "p2_prod"), names(runs))
   cal <- bind_rows(c(runs[cal_runs], list(v1 = v1))) %>% filter(season %in% HELD_OUT) %>%
@@ -247,6 +256,9 @@ write_results_2 <- function(path = here::here("docs", "model-v2", "phase2-result
     "## Diagnostic ⚑: realised lineup slope by season", "",
     "Descriptive only, added after the held-out results were seen; nothing was chosen from it. `slope_pts_per_rp`: regression of `p2_a`'s margin residual on dL (named, rating points). `applied_pts_per_rp`: what B1 applies (beta x 3.6 points per shot, approximately).", "",
     fmt_table(slope, 3), "",
+    if (!is.null(wfb)) c("### ⚑ Walk-forward beta (`p2_wfbeta`, diagnostic)", "",
+      "B1 with beta re-fitted at each season start on the trailing four seasons (2012 on), fast-path log loss. Added after the held-out results were seen; not a candidate. `d_bits_*`: vs `p2_a` that season.", "",
+      fmt_table(wfb, 3), "") else NULL,
     "## Calibration, 2017-2026 (favourite's probability vs how often it won)", "", fmt_table(cal, 3), "",
     "## Distribution scores (4,000 samples a game)", "", fmt_table(dist, 4), "",
     "## Interval coverage of simulated scores", "", fmt_table(covg, 3), "",

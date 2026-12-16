@@ -130,3 +130,30 @@ Phase 1 combined and `p1b_final` reproduce exactly (`tests/model_v2/test-phase1c
   the final chain is `p1c_loc -> p1c_totals -> p1c_final -> p1c_sims`.
 - `run_shots_backtest.R`: runs in `RUNS_1C`, `width_choice`, and `report_1c`
   (`report_phase1c.R`).
+
+## Phase 2: Layer B (lineups)
+
+Write-up: `docs/model-v2/phase2-layer-b.md`; generated tables:
+`docs/model-v2/phase2-results.md`. Every switch is off by default, so
+`p1b_final` and `p1c_final` reproduce exactly (`tests/model_v2/test-phase2.R`).
+
+- `models/lineups.R`: player values (recency-weighted AFL Player Rating
+  points per full game, shrunk toward a replacement rate) and, per team and
+  game, the lineup delta L = value(named team) - value(typical 22 of the last
+  N games), plus the expected level (last game's 22) and the B2 features.
+  All walk-forward at each round's cut-off. `load_lineup_features()` caches
+  `data_files/model_v2/lineup_features.parquet`; `add_lineups(travel)` joins
+  the columns onto the travel table the model already takes;
+  `lineup_features_safe()` is the production entry point (never errors).
+- `eval/lineup_analysis.R`: the 2012-2016 player-level analysis that sets the
+  value parameters (`tuning/lineup_values.json`).
+- `shots_ratings.R`: `lineup = "none" | "named" | "expected"`, `beta_lu`,
+  `beta_lu_exp`, `lu_n`. B1 adds `beta_lu x (L_home - L_away)` shots to the
+  venue term at prediction time only; each game degrades named -> expected ->
+  none and records `lineup_source`.
+- `models/lineup_ml.R`: B2, a tidymodels residual layer with lineup features.
+- `tune_shots.R`: `PHASE2_CONFIGS` (tuned on 2013-2016) and the bootstrap
+  selection rules `choose_lu_n()`, `choose_form_2()`, `choose_b1()`.
+- `run_shots_backtest.R`: `p2_rules` (saves `tuning/shots_p2_rules.json`),
+  `RUNS_2`, `p2_b2_tune`, `p2_b2`, the flagged diagnostic `p2_wfbeta`, and
+  `report_2` (`report_phase2.R`).

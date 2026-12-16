@@ -21,6 +21,7 @@ Intervals: 90%, bootstrap by round (B = 5,000).
 | p2_n4 | p1c_final + lineups, N = 4 (ablation) |
 | p2_n8 | p1c_final + lineups, N = 8 (ablation) |
 | p2_n16 | p1c_final + lineups, N = 16 (ablation) |
+| p2_wfbeta | Layer B1, walk-forward beta (diagnostic) |
 
 ## Selection rules (2013-2016)
 
@@ -48,6 +49,7 @@ Gains are per-game log loss (nats; positive = the candidate is better), with the
 | 2017-2026 (held out) | Layer B1 production chain (named > expected > none) | 2063 | 329.388 | 26.000 | 1415 | 0.582 | 0.197 | 21.622 |
 | 2017-2026 (held out) | Layer B1, expected lineups (level ii) | 2063 | 330.283 | 26.061 | 1426 | 0.582 | 0.197 | 21.631 |
 | 2017-2026 (held out) | Layer B1, named lineups (level i) | 2063 | 329.388 | 26.000 | 1415 | 0.582 | 0.197 | 21.622 |
+| 2017-2026 (held out) | Layer B1, walk-forward beta (diagnostic) | 2063 | 329.419 | 25.984 | 1439 | 0.582 | 0.197 | 21.624 |
 | 2017-2026 (held out) | Layer B2 (glmnet residual, lineup features) | 2063 | 338.542 | 25.905 | 1428 | 0.579 | 0.196 | 21.533 |
 | 2017-2026 (held out) | Phase 1b final | 2063 | 324.617 | 26.179 | 1424 | 0.584 | 0.198 | 21.728 |
 | 2017-2026 (held out) | Phase 1c final | 2063 | 322.929 | 26.177 | 1414 | 0.585 | 0.199 | 21.688 |
@@ -62,6 +64,7 @@ Gains are per-game log loss (nats; positive = the candidate is better), with the
 | 2021-2026 (recent) | Layer B1 production chain (named > expected > none) | 1280 | 203.407 | 26.008 | 873 | 0.583 | 0.198 | 21.926 |
 | 2021-2026 (recent) | Layer B1, expected lineups (level ii) | 1280 | 214.291 | 25.878 | 900 | 0.577 | 0.195 | 21.873 |
 | 2021-2026 (recent) | Layer B1, named lineups (level i) | 1280 | 203.407 | 26.008 | 873 | 0.583 | 0.198 | 21.926 |
+| 2021-2026 (recent) | Layer B1, walk-forward beta (diagnostic) | 1280 | 204.527 | 25.978 | 892 | 0.582 | 0.197 | 21.917 |
 | 2021-2026 (recent) | Layer B2 (glmnet residual, lineup features) | 1280 | 213.033 | 25.801 | 889 | 0.578 | 0.195 | 21.781 |
 | 2021-2026 (recent) | Phase 1b final | 1280 | 213.791 | 25.985 | 896 | 0.577 | 0.195 | 21.951 |
 | 2021-2026 (recent) | Phase 1c final | 1280 | 211.255 | 25.988 | 886 | 0.579 | 0.196 | 21.910 |
@@ -76,6 +79,7 @@ Gains are per-game log loss (nats; positive = the candidate is better), with the
 | 2013-2016 (tuning) | Layer B1 production chain (named > expected > none) | 827 | 187.446 | 28.553 | 594 | 0.536 | 0.180 | 23.287 |
 | 2013-2016 (tuning) | Layer B1, expected lineups (level ii) | 827 | 175.187 | 28.913 | 599 | 0.546 | 0.184 | 23.520 |
 | 2013-2016 (tuning) | Layer B1, named lineups (level i) | 827 | 187.446 | 28.553 | 594 | 0.536 | 0.180 | 23.287 |
+| 2013-2016 (tuning) | Layer B1, walk-forward beta (diagnostic) | 827 | 186.903 | 28.551 | 596 | 0.536 | 0.180 | 23.301 |
 | 2013-2016 (tuning) | Layer B2 (glmnet residual, lineup features) | 827 | 185.200 | 28.429 | 590 | 0.538 | 0.181 | 23.300 |
 | 2013-2016 (tuning) | Phase 1b final | 827 | 171.385 | 29.076 | 598 | 0.550 | 0.186 | 23.631 |
 | 2013-2016 (tuning) | Phase 1c final | 827 | 174.118 | 28.995 | 596 | 0.547 | 0.185 | 23.559 |
@@ -90,6 +94,7 @@ Gains are per-game log loss (nats; positive = the candidate is better), with the
 | 2012-2026 | Layer B1 production chain (named > expected > none) | 3097 | 568.529 | 26.898 | 2167 | 0.566 | 0.191 | 22.252 |
 | 2012-2026 | Layer B1, expected lineups (level ii) | 3097 | 555.944 | 27.032 | 2179 | 0.569 | 0.192 | 22.325 |
 | 2012-2026 | Layer B1, named lineups (level i) | 3097 | 568.529 | 26.898 | 2167 | 0.566 | 0.191 | 22.252 |
+| 2012-2026 | Layer B1, walk-forward beta (diagnostic) | 3097 | 568.033 | 26.887 | 2193 | 0.566 | 0.191 | 22.257 |
 | 2012-2026 | Layer B2 (glmnet residual, lineup features) | 3097 | 573.802 | 26.811 | 2172 | 0.565 | 0.191 | 22.208 |
 | 2012-2026 | Phase 1b final | 3097 | 546.083 | 27.166 | 2178 | 0.571 | 0.193 | 22.426 |
 | 2012-2026 | Phase 1c final | 3097 | 547.511 | 27.110 | 2166 | 0.571 | 0.193 | 22.374 |
@@ -266,6 +271,22 @@ Lineup source used by the production chain (`p2_prod`):
 | p2_n16 | v1 | 2021-2026 | 1280 | 10.464 | -12.169 | 32.522 | 0.778 | -0.633 | -1.162 | -0.110 | 0.974 |
 | p2_n16 | v1 | 2012-2026 | 3097 | 88.643 | 54.885 | 123.322 | 1.000 | -1.232 | -1.584 | -0.893 | 1.000 |
 | p2_n16 | v1 | 2013-2016 | 827 | 32.839 | 15.872 | 50.087 | 1.000 | -1.796 | -2.507 | -1.103 | 1.000 |
+| p2_wfbeta | p2_a | 2017-2026 | 2063 | 5.384 | -7.943 | 18.636 | 0.755 | -0.188 | -0.369 | -0.008 | 0.955 |
+| p2_wfbeta | p2_a | 2021-2026 | 1280 | -7.708 | -16.288 | 0.278 | 0.058 | -0.003 | -0.182 | 0.186 | 0.504 |
+| p2_wfbeta | p2_a | 2012-2026 | 3097 | 20.599 | 3.621 | 37.709 | 0.977 | -0.256 | -0.420 | -0.092 | 0.995 |
+| p2_wfbeta | p2_a | 2013-2016 | 827 | 13.564 | 4.583 | 23.130 | 0.990 | -0.459 | -0.853 | -0.075 | 0.974 |
+| p2_wfbeta | p1c_final | 2017-2026 | 2063 | 6.490 | -6.986 | 20.021 | 0.791 | -0.193 | -0.383 | -0.012 | 0.960 |
+| p2_wfbeta | p1c_final | 2021-2026 | 1280 | -6.728 | -15.155 | 1.084 | 0.078 | -0.011 | -0.195 | 0.179 | 0.529 |
+| p2_wfbeta | p1c_final | 2012-2026 | 3097 | 20.522 | 2.449 | 38.422 | 0.969 | -0.223 | -0.389 | -0.057 | 0.986 |
+| p2_wfbeta | p1c_final | 2013-2016 | 827 | 12.785 | 2.731 | 23.324 | 0.982 | -0.444 | -0.839 | -0.055 | 0.972 |
+| p2_wfbeta | p1b_final | 2017-2026 | 2063 | 4.802 | -9.288 | 18.508 | 0.727 | -0.195 | -0.383 | -0.011 | 0.957 |
+| p2_wfbeta | p1b_final | 2021-2026 | 1280 | -9.264 | -18.733 | -0.443 | 0.043 | -0.007 | -0.196 | 0.190 | 0.524 |
+| p2_wfbeta | p1b_final | 2012-2026 | 3097 | 21.950 | 3.743 | 39.976 | 0.977 | -0.278 | -0.442 | -0.115 | 0.997 |
+| p2_wfbeta | p1b_final | 2013-2016 | 827 | 15.518 | 5.240 | 26.259 | 0.994 | -0.525 | -0.916 | -0.142 | 0.987 |
+| p2_wfbeta | v1 | 2017-2026 | 2063 | 53.252 | 26.753 | 80.628 | 1.000 | -0.869 | -1.258 | -0.476 | 1.000 |
+| p2_wfbeta | v1 | 2021-2026 | 1280 | 13.012 | -6.159 | 32.008 | 0.864 | -0.657 | -1.112 | -0.189 | 0.990 |
+| p2_wfbeta | v1 | 2012-2026 | 3097 | 94.616 | 63.948 | 126.091 | 1.000 | -1.202 | -1.524 | -0.884 | 1.000 |
+| p2_wfbeta | v1 | 2013-2016 | 827 | 34.585 | 19.131 | 50.136 | 1.000 | -1.750 | -2.416 | -1.101 | 1.000 |
 
 | run | vs | view | games | d_bits | bits_lo | bits_hi | p_bits_better | d_mae | mae_lo | mae_hi | p_mae_better |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -301,6 +322,7 @@ Lineup source used by the production chain (`p2_prod`):
 | p2_n4 | p2_n4 | 180.718 | 0.54168 | 323.136 | 26.131 | 21.684 | 202.605 | 26.123 | -0.899 | -14.240 | 12.308 | -0.040 | -9.629 | 0.142 |
 | p2_n8 | p2_n8 | 185.822 | 0.53740 | 325.900 | 26.059 | 21.662 | 200.577 | 26.083 | 1.865 | -14.869 | 18.117 | -0.113 | -11.658 | 0.102 |
 | p2_n16 | p2_n16 | 185.157 | 0.53796 | 325.284 | 25.993 | 21.604 | 201.979 | 26.003 | 1.249 | -15.972 | 18.237 | -0.178 | -10.255 | 0.022 |
+| p2_wfbeta | ⚑ diagnostic | 186.903 | 0.53650 | 329.419 | 25.984 | 21.624 | 204.527 | 25.978 | 5.384 | -7.943 | 18.636 | -0.188 | -7.708 | -0.003 |
 
 ## By size of |L_home - L_away| (named level, rating points)
 
@@ -515,6 +537,28 @@ Descriptive only, added after the held-out results were seen; nothing was chosen
 | 2024 | 216 | 6.419 | 0.427 | 0.91 | 0.08 | 1.732 |
 | 2025 | 216 | 6.633 | 0.533 | 0.91 | 0.104 | -1.288 |
 | 2026 | 218 | 7.742 | 0.125 | 0.91 | 0.03 | -4.534 |
+
+### ⚑ Walk-forward beta (`p2_wfbeta`, diagnostic)
+
+B1 with beta re-fitted at each season start on the trailing four seasons (2012 on), fast-path log loss. Added after the held-out results were seen; not a candidate. `d_bits_*`: vs `p2_a` that season.
+
+| season | beta_lu | slope_pts_per_rp | d_bits_b1 | d_bits_wfbeta |
+|---|---|---|---|---|
+| 2012 | 0.233 | 0.733 | 1.635 | 1.651 |
+| 2013 | 0.233 | 0.531 | 0.693 | 0.86 |
+| 2014 | 0.187 | 1.312 | 4.084 | 3.603 |
+| 2015 | 0.224 | 0.703 | 4.864 | 4.758 |
+| 2016 | 0.235 | 1.101 | 4.466 | 4.343 |
+| 2017 | 0.253 | 0.913 | 8.259 | 8.259 |
+| 2018 | 0.323 | 1.232 | 4.022 | 4.271 |
+| 2019 | 0.328 | 0.377 | -1.606 | -3.085 |
+| 2020 | 0.291 | 0.484 | 3.505 | 3.646 |
+| 2021 | 0.284 | -0.005 | -7.818 | -9.405 |
+| 2022 | 0.097 | 0.517 | 0.456 | 1.008 |
+| 2023 | 0.063 | 1.044 | 2.625 | 1.004 |
+| 2024 | 0.104 | 0.427 | 1.732 | 1.485 |
+| 2025 | 0.086 | 0.533 | -1.288 | 0.194 |
+| 2026 | 0.158 | 0.125 | -4.534 | -1.994 |
 
 ## Calibration, 2017-2026 (favourite's probability vs how often it won)
 

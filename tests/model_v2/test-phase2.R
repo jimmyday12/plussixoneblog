@@ -104,6 +104,21 @@ test_that("the lineup term degrades named -> expected -> none and never fails", 
   expect_true("error" %in% names(out))
 })
 
+test_that("the production entry point degrades instead of failing", {
+  g <- TD2$games %>% filter(season == 2013, round_number == 5)
+  # a broken player table: every game falls back to Layer A
+  bad <- suppressMessages(lineup_features_safe(TD2$pg %>% select(-date), g))
+  expect_identical(names(bad), "game_id")
+  expect_false(any(startsWith(names(add_lineups(TD2$travel, bad)), "lu_")))   # -> no lineup term
+  # no named team for this round (selection not announced): the expected level
+  pg_pre <- TD2$pg %>% mutate(named = named & !(game_id %in% g$game_id))
+  lf <- lineup_features_safe(pg_pre, TD2$games %>% filter(season %in% 2012:2013))
+  x <- lf %>% filter(game_id %in% g$game_id)
+  expect_true(all(is.na(x$lu_named_8_h)) && all(!is.na(x$lu_exp_8_h)))
+  expect_identical(x$lu_exp_8_h, TD2$lf %>% filter(game_id %in% x$game_id) %>%
+                     arrange(match(game_id, x$game_id)) %>% pull(lu_exp_8_h))
+})
+
 test_that("missing lineups reproduce Layer A exactly, and the term is prediction-only", {
   m <- TD2$m %>% filter(season >= 2008, season <= 2013)
   base <- list(start_season = 2008, n_samples = 500, k = 0.1, carry = 0.65, hga = 1.0,
