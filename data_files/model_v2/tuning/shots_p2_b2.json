@@ -1,0 +1,27 @@
+{
+  "lu_n": 8,
+  "rows": 827,
+  "xgboost": {
+    "engine": "xgboost",
+    "best": {
+      "mtry": 11,
+      "trees": 386,
+      "min_n": 5,
+      "tree_depth": 1,
+      "learn_rate": 0.02395027,
+      "sample_size": 0.74137931
+    },
+    "cv_mae": 29.08226243,
+    "backbone_cv_mae": 29.63013311
+  },
+  "glmnet": {
+    "engine": "glmnet",
+    "best": {
+      "penalty": 1,
+      "mixture": 0.67241379
+    },
+    "cv_mae": 28.81807993,
+    "backbone_cv_mae": 29.63013311
+  },
+  "engine": "glmnet"
+}
