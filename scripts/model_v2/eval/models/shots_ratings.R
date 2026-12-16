@@ -44,6 +44,31 @@
 # Ablation switches: unit = "points" (ratings and a bivariate normal on
 # points), conv_layer = FALSE (shots only, points = shots x fixed league
 # points-per-shot), venue = "v1" / "travel" / "both", temperature.
+#
+# ── Phase 1b additions (all off by default, so Phase 1 reproduces) ───────────
+# Venue Performance Values (vpv = "venue" / "state" / "venue_state"): each
+# team has a value at each venue (or state), the shrunk, decayed mean of its
+# base shot-margin residual there (actual - expected, *before* the VPV term,
+# signed from that team's side):
+#   u = S / (N + vpv_n0)        S, N: sums of residuals and games there,
+#                               both x vpv_decay at each season rollover
+# "venue_state" shrinks a venue value toward the team's state value instead
+# of 0: u_v = (S_v + n0 u_s) / (N_v + n0), u_s = S_s / (N_s + n0). The term
+# added to V is vpv_w x (u_home - u_away). A team with no games at a venue
+# (a new venue, a new team) has u = 0. Ratings update on the full residual,
+# VPVs on the base residual, so the VPV estimates the effect itself.
+# Totals: mu_reset moves mu at each season rollover toward the season just
+# finished (mu += mu_reset x (season mean - mu)); mu_alpha, mu_reset and
+# conv_alpha are tuned on score RMSE (tune_shots.R), not log loss.
+# Tails: tail_mix = "gamma" / "invgamma" multiplies the latent (copula)
+# deviations of both teams by sqrt(G), a shared game-level draw with
+# E[G] = 1 (G ~ Gamma(k, k), or (k - 1) / Gamma(k, 1), which gives t-like
+# tails): the shot variance is unchanged on average but the margin is
+# sharper in the middle and fatter in the tails. tail_mix = "t_copula"
+# replaces the Gaussian copula with a t copula (df = tail_shape): the NB
+# marginals are unchanged, only the joint tails. The fast path integrates
+# the normal approximation over G for the mixtures; for the t copula it
+# keeps the normal approximation (harness only).
 
 source(here::here("scripts", "model_v2", "utils.R"))
 
@@ -75,7 +100,16 @@ SR_PARAMS <- list(
   n_samples     = 4000,
   seed          = 2027,
   form_alpha    = 0.3,       # EW rate of the per-team residual "form" (ML layer only)
-  record        = FALSE      # keep a per-game log of pre-game features
+  record        = FALSE,     # keep a per-game log of pre-game features
+  # Phase 1b (defaults reproduce Phase 1)
+  vpv           = "none",    # "none", "venue", "state" or "venue_state"
+  vpv_w         = 0,         # weight of (u_home - u_away) in V
+  vpv_n0        = 8,         # shrinkage, pseudo-games at a value of 0
+  vpv_decay     = 0.8,       # S and N multiplied by this at each season rollover
+  mu_reset      = 0,         # share of mu reset to last season's mean at rollover
+  tail_mix      = "none",    # "none", "gamma", "invgamma" or "t_copula"
+  tail_shape    = 10,        # gamma / invgamma shape k, or t-copula df
+  tail_nodes    = 64         # quadrature nodes over G for the fast path
 )
 
 sr_params <- function(...) modifyList(SR_PARAMS, list(...))
@@ -95,6 +129,20 @@ load_travel <- function(tg = NULL) {
   full_join(h, a, by = "game_id")
 }
 
+# Venue and state index for the VPVs: a fixed list from venues.csv, so the
+# indices don't depend on which games a run sees. A venue missing from the
+# list gets index 0 (no VPV).
+.sr_venues <- new.env()
+sr_venue_lookup <- function() {
+  if (is.null(.sr_venues$v)) {
+    v <- read.csv(v2_data_dir("venues.csv"), stringsAsFactors = FALSE)
+    v <- v[order(v$venue), c("venue", "state")]
+    .sr_venues$v <- list(venue = v$venue, state = v$state,
+                         states = sort(unique(v$state)))
+  }
+  .sr_venues$v
+}
+
 # d: rows of matches.parquet (with or without results). Returns a list of
 # plain vectors, ordered as d.
 sr_features <- function(d, travel, team_index) {
@@ -104,6 +152,10 @@ sr_features <- function(d, travel, team_index) {
   num <- function(col) if (has(col)) as.numeric(d[[col]]) else rep(NA_real_, nrow(d))
   rest_diff <- pmin(pmax(z(t$home_rest) - z(t$away_rest), -7), 7)
   rest_diff[is.na(t$home_rest) | is.na(t$away_rest)] <- 0
+  vl <- sr_venue_lookup()
+  vi <- match(d$venue, vl$venue)
+  si <- match(vl$state[vi], vl$states)
+  vi[is.na(vi)] <- 0L; si[is.na(si)] <- 0L
   list(
     n = nrow(d),
     game_id = d$game_id, season = d$season, round_key = d$round_key,
@@ -113,7 +165,7 @@ sr_features <- function(d, travel, team_index) {
     vexp = log(pmax(z(num("home_venue_exp_v1")), 1) / pmax(z(num("away_venue_exp_v1")), 1)),
     km = (z(t$away_km) - z(t$home_km)) / 1000,
     tz = z(t$away_tz) - z(t$home_tz),
-    rest = rest_diff,
+    rest = rest_diff, vi = vi, si = si,
     hs = num("home_goals") + num("home_behinds"),
     as = num("away_goals") + num("away_behinds"),
     hg = num("home_goals"), ag = num("away_goals"),
@@ -133,7 +185,13 @@ venue_term <- function(f, p, i = seq_len(f$n)) {
 # ── State and the sequential pass ────────────────────────────────────────────
 
 sr_new_state <- function(n_teams) {
+  vl <- sr_venue_lookup()
+  nv <- length(vl$venue); ns <- length(vl$states)
   list(att = numeric(n_teams), def = numeric(n_teams),
+       # VPV sums (residual) and counts, team x venue and team x state
+       Sv = matrix(0, n_teams, nv), Nv = matrix(0, n_teams, nv),
+       Ss = matrix(0, n_teams, ns), Ns = matrix(0, n_teams, ns),
+       mu_sum = 0, mu_cnt = 0,
        catt = numeric(n_teams), cdef = numeric(n_teams),
        fatt = numeric(n_teams), fdef = numeric(n_teams),
        seen = logical(n_teams), last = rep(-Inf, n_teams),
@@ -149,7 +207,7 @@ sr_new_state <- function(n_teams) {
 SR_LOG_COLS <- c("game_id", "season", "round_key", "is_final", "len",
                  "mh", "ma", "conv", "V", "att_h", "def_h", "att_a", "def_a",
                  "form_att_h", "form_def_h", "form_att_a", "form_def_a",
-                 "km", "tz", "rest", "vexp", "exp_margin", "margin")
+                 "km", "tz", "rest", "vexp", "exp_margin", "margin", "vpv")
 
 sr_grow <- function(st, n_teams) {
   k <- n_teams - length(st$att)
@@ -158,14 +216,54 @@ sr_grow <- function(st, n_teams) {
     st$catt <- c(st$catt, numeric(k)); st$cdef <- c(st$cdef, numeric(k))
     st$fatt <- c(st$fatt, numeric(k)); st$fdef <- c(st$fdef, numeric(k))
     st$seen <- c(st$seen, logical(k)); st$last <- c(st$last, rep(-Inf, k))
+    for (nm in c("Sv", "Nv", "Ss", "Ns"))
+      st[[nm]] <- rbind(st[[nm]], matrix(0, k, ncol(st[[nm]])))
   }
   st
+}
+
+# Season rollover of the Phase 1b state: VPV decay and the mu reset. Used
+# by the pass (when a new season's first game is processed) and at predict
+# time (sr_regress), so both see the same numbers.
+sr_rollover_1b <- function(st, p) {
+  if (p$vpv != "none" && p$vpv_decay != 1) {
+    d <- p$vpv_decay
+    st$Sv <- st$Sv * d; st$Nv <- st$Nv * d; st$Ss <- st$Ss * d; st$Ns <- st$Ns * d
+  }
+  if (p$mu_reset != 0 && st$mu_cnt > 0)
+    st$mu <- st$mu + p$mu_reset * (st$mu_sum / st$mu_cnt - st$mu)
+  st$mu_sum <- 0; st$mu_cnt <- 0
+  st
+}
+
+# VPV of teams t at venues vi / states si (vectorised). 0 where there is no
+# venue (index 0) or no games.
+sr_vpv_value <- function(st, p, t, vi, si) {
+  n0 <- p$vpv_n0
+  out <- numeric(length(t))
+  if (p$vpv == "none") return(out)
+  okv <- vi > 0; oks <- si > 0
+  us <- numeric(length(t))
+  if (any(oks)) {
+    ix <- cbind(t[oks], si[oks])
+    us[oks] <- st$Ss[ix] / (st$Ns[ix] + n0)
+  }
+  if (p$vpv == "state") return(us)
+  uv <- numeric(length(t))
+  if (any(okv)) {
+    ix <- cbind(t[okv], vi[okv])
+    prior <- if (p$vpv == "venue_state") n0 * us[okv] else 0
+    uv[okv] <- (st$Sv[ix] + prior) / (st$Nv[ix] + n0)
+  }
+  if (p$vpv == "venue_state") uv[!okv] <- us[!okv]
+  uv
 }
 
 sr_regress <- function(st, p, season) {
   if (!is.na(st$season) && season > st$season) {
     st$att <- st$att * p$carry; st$def <- st$def * p$carry
     st$catt <- st$catt * p$carry; st$cdef <- st$cdef * p$carry
+    st <- sr_rollover_1b(st, p)
   }
   st$season <- season
   st
@@ -194,12 +292,22 @@ sr_process <- function(st, f, idx, p, team_names) {
   W <- st$W; SE <- st$SE; SE2 <- st$SE2; SR2 <- st$SR2; SRR <- st$SRR
   dec <- p$disp_decay
   V <- venue_term(f, p, idx)
+  use_vpv <- p$vpv != "none"
+  vmode <- p$vpv; n0 <- p$vpv_n0; vw <- p$vpv_w
+  Sv <- st$Sv; Nv <- st$Nv; Ss <- st$Ss; Ns <- st$Ns
+  mu_sum <- st$mu_sum %||% 0; mu_cnt <- st$mu_cnt %||% 0
   for (j in seq_along(idx)) {
     i <- idx[j]
     s <- f$season[i]
     if (!is.na(season) && s > season) {
       att <- att * p$carry; def <- def * p$carry
       catt <- catt * p$carry; cdef <- cdef * p$carry
+      if (use_vpv && p$vpv_decay != 1) {
+        Sv <- Sv * p$vpv_decay; Nv <- Nv * p$vpv_decay
+        Ss <- Ss * p$vpv_decay; Ns <- Ns * p$vpv_decay
+      }
+      if (p$mu_reset != 0 && mu_cnt > 0) mu <- mu + p$mu_reset * (mu_sum / mu_cnt - mu)
+      mu_sum <- 0; mu_cnt <- 0
     }
     season <- s
     h <- f$h[i]; a <- f$a[i]
@@ -213,7 +321,22 @@ sr_process <- function(st, f, idx, p, team_names) {
     ya <- if (pts) f$ap[i] else f$as[i]
     if (is.na(mu)) mu <- (yh + ya) / (2 * len)
     if (!pts && is.na(conv)) conv <- (f$hg[i] + f$ag[i]) / (yh + ya)
-    Vj <- V[j] + hadj
+    vv <- 0
+    if (use_vpv) {
+      vi <- f$vi[i]; si <- f$si[i]
+      us_h <- if (si > 0) Ss[h, si] / (Ns[h, si] + n0) else 0
+      us_a <- if (si > 0) Ss[a, si] / (Ns[a, si] + n0) else 0
+      if (vmode == "state") { uh <- us_h; ua <- us_a }
+      else if (vi > 0) {
+        ph <- if (vmode == "venue_state") n0 * us_h else 0
+        pa <- if (vmode == "venue_state") n0 * us_a else 0
+        uh <- (Sv[h, vi] + ph) / (Nv[h, vi] + n0)
+        ua <- (Sv[a, vi] + pa) / (Nv[a, vi] + n0)
+      } else if (vmode == "venue_state") { uh <- us_h; ua <- us_a }
+      else { uh <- 0; ua <- 0 }
+      vv <- vw * (uh - ua)
+    }
+    Vj <- V[j] + hadj + vv
     Eh <- mu + att[h] - def[a] + Vj / 2
     Ea <- mu + att[a] - def[h] - Vj / 2
     mh <- Eh * len; ma <- Ea * len
@@ -226,7 +349,7 @@ sr_process <- function(st, f, idx, p, team_names) {
       lg[j, ] <- c(f$game_id[i], s, f$round_key[i], isTRUE(f$is_final[i]), len,
                    mh, ma, cc, Vj, att[h], def[h], att[a], def[a],
                    fatt[h], fdef[h], fatt[a], fdef[a],
-                   f$km[i], f$tz[i], f$rest[i], f$vexp[i], em, f$hp[i] - f$ap[i])
+                   f$km[i], f$tz[i], f$rest[i], f$vexp[i], em, f$hp[i] - f$ap[i], vv)
     }
     K <- p$k * (if (isTRUE(f$is_final[i])) p$k_final else 1)
     eh <- yh / len - Eh; ea <- ya / len - Ea
@@ -237,7 +360,20 @@ sr_process <- function(st, f, idx, p, team_names) {
     act <- seen & last >= s - 1
     att[act] <- att[act] - mean(att[act]); def[act] <- def[act] - mean(def[act])
     mu <- mu + p$mu_alpha * ((yh + ya) / (2 * len) - mu)
+    mu_sum <- mu_sum + (yh + ya) / (2 * len); mu_cnt <- mu_cnt + 1
     hadj <- hadj + ha * (eh - ea)
+    if (use_vpv) {
+      # base residual: the margin error before the VPV term, home side
+      r0 <- eh - ea + vv
+      if (vi > 0) {
+        Sv[h, vi] <- Sv[h, vi] + r0; Nv[h, vi] <- Nv[h, vi] + 1
+        Sv[a, vi] <- Sv[a, vi] - r0; Nv[a, vi] <- Nv[a, vi] + 1
+      }
+      if (si > 0) {
+        Ss[h, si] <- Ss[h, si] + r0; Ns[h, si] <- Ns[h, si] + 1
+        Ss[a, si] <- Ss[a, si] - r0; Ns[a, si] <- Ns[a, si] + 1
+      }
+    }
     if (!pts) {
       ch <- if (yh > 0) f$hg[i] / yh - conv else 0
       ca <- if (ya > 0) f$ag[i] / ya - conv else 0
@@ -252,6 +388,8 @@ sr_process <- function(st, f, idx, p, team_names) {
   if (rec) st$log[[length(st$log) + 1]] <- lg
   st$seen <- seen; st$last <- last; st$mu <- mu; st$conv <- conv
   st$hadj <- hadj
+  st$Sv <- Sv; st$Nv <- Nv; st$Ss <- Ss; st$Ns <- Ns
+  st$mu_sum <- mu_sum; st$mu_cnt <- mu_cnt
   st$season <- season
   st$W <- W; st$SE <- SE; st$SE2 <- SE2; st$SR2 <- SR2; st$SRR <- SRR
   st$n_games <- st$n_games + length(idx)
@@ -282,7 +420,10 @@ sr_predict_moments <- function(st, f, idx, p, team_names) {
   st <- sr_regress(st, p, s)
   st <- sr_init_teams(st, p, c(f$h[idx], f$a[idx]), team_names)
   h <- f$h[idx]; a <- f$a[idx]; len <- f$len[idx]
-  V <- venue_term(f, p, idx) + (st$hadj %||% 0)
+  vpv <- if (p$vpv == "none") numeric(length(idx)) else
+    p$vpv_w * (sr_vpv_value(st, p, h, f$vi[idx], f$si[idx]) -
+               sr_vpv_value(st, p, a, f$vi[idx], f$si[idx]))
+  V <- venue_term(f, p, idx) + (st$hadj %||% 0) + vpv
   mh <- (st$mu + st$att[h] - st$def[a] + V / 2) * len
   ma <- (st$mu + st$att[a] - st$def[h] - V / 2) * len
   mh <- pmax(mh, 1); ma <- pmax(ma, 1)
@@ -310,10 +451,25 @@ sr_predict_moments <- function(st, f, idx, p, team_names) {
     cv <- ah * aa * dp$rho * sqrt(vsh * vsa)
   }
   msd <- sqrt(vh + va - 2 * cv)
+  prob <- pnorm((ph - pa) / msd)
+  # shot (G-scaled) and binomial parts of each team's score variance
+  if (p$unit == "points") { svh <- vh; sva <- va; bvh <- bva <- 0 } else {
+    svh <- ah^2 * vsh; sva <- aa^2 * vsa
+    bvh <- vh - svh; bva <- va - sva
+  }
+  if (p$unit != "points" && p$tail_mix %in% c("gamma", "invgamma")) {
+    # Margin variance = G x (shot part) + binomial part, G shared by both
+    # teams with E[G] = 1: integrate the normal probability over G.
+    vshot <- ah^2 * vsh + aa^2 * vsa - 2 * cv
+    vbin <- pmax(msd^2 - vshot, 0)
+    G <- sr_tail_nodes(p)
+    prob <- rowMeans(pnorm((ph - pa) / sqrt(outer(vshot, G) + vbin)))
+  }
   list(game_id = f$game_id[idx], mh = mh, ma = ma, ch = ch, ca = ca,
        pred_home_score = ph, pred_away_score = pa,
        mean_margin = ph - pa, sd_margin = msd,
-       prob_normal = pnorm((ph - pa) / msd),
+       prob_normal = prob, vpv = vpv,
+       var_h = vh, var_a = va, cov_ha = cv, svar_h = svh, svar_a = sva,
        size = dp$size, sd = dp$sd, rho = dp$rho, len = len,
        conv = st$conv, V = V,
        att_h = st$att[h], def_h = st$def[h], att_a = st$att[a], def_a = st$def[a],
@@ -324,8 +480,30 @@ sr_predict_moments <- function(st, f, idx, p, team_names) {
        season = f$season[idx])
 }
 
+# Quadrature nodes for the game-level variance multiplier G (E[G] = 1):
+# quantiles at the midpoints of tail_nodes equal-probability bins.
+sr_tail_nodes <- function(p) {
+  u <- (seq_len(p$tail_nodes) - 0.5) / p$tail_nodes
+  k <- p$tail_shape
+  switch(p$tail_mix,
+         gamma = qgamma(u, shape = k, rate = k),
+         invgamma = (k - 1) / qgamma(1 - u, shape = k, rate = 1),
+         stop("no nodes for tail_mix ", p$tail_mix))
+}
+
+# Draws of G for the simulator (E[G] = 1).
+sr_tail_draw <- function(n, p) {
+  k <- p$tail_shape
+  switch(p$tail_mix,
+         gamma = rgamma(n, shape = k, rate = k),
+         invgamma = (k - 1) / rgamma(n, shape = k, rate = 1),
+         t_copula = k / rchisq(n, df = k))
+}
+
 # Simulate n (home, away) scores for one game. Reproducible: the seed is
 # derived from p$seed and the game id, so it doesn't depend on run order.
+# The tail draws come after the Phase 1 draws, so tail_mix = "none" gives
+# exactly the Phase 1 samples.
 sr_simulate_one <- function(mo, j, p) {
   n <- p$n_samples
   set.seed(p$seed + mo$game_id[j])
@@ -333,6 +511,17 @@ sr_simulate_one <- function(mo, j, p) {
   u1 <- runif(n); u2 <- runif(n)
   rho <- mo$rho
   zh <- z1; za <- rho * z1 + sqrt(1 - rho^2) * z2
+  tm <- p$tail_mix %||% "none"
+  if (tm != "none" && p$unit != "points") {
+    G <- sqrt(sr_tail_draw(n, p))
+    zh <- G * zh; za <- G * za
+    if (tm == "t_copula") {
+      # back to the normal scale, so pnorm() below gives t-copula uniforms
+      zh <- qnorm(pt(zh, df = p$tail_shape)); za <- qnorm(pt(za, df = p$tail_shape))
+    }
+    # keep the quantiles finite (pnorm(8) is 1 - 6e-16)
+    zh <- pmin(pmax(zh, -8), 8); za <- pmin(pmax(za, -8), 8)
+  }
   if (p$unit == "points") {
     sd <- mo$sd * mo$len[j]
     hs <- pmax(round(mo$mh[j] + sd * zh), 0)
@@ -471,6 +660,8 @@ sr_fast_backtest <- function(prep, params, seasons = 2000:2016) {
     mo <- sr_predict_moments(st, f, idx, p, prep$teams)
     res[[r]] <- tibble(game_id = mo$game_id, prob = mo$prob_normal,
                        mean_margin = mo$mean_margin, sd_margin = mo$sd_margin,
+                       svar_h = mo$svar_h, svar_a = mo$svar_a, cov_ha = mo$cov_ha,
+                       var_h = mo$var_h, var_a = mo$var_a,
                        pred_home_score = mo$pred_home_score,
                        pred_away_score = mo$pred_away_score)
   }
@@ -486,4 +677,45 @@ sr_fast_loss <- function(prep, params, seasons = 2000:2016) {
   b <- sr_fast_backtest(prep, params, seasons)
   p <- pmin(pmax(b$prob, 1e-9), 1 - 1e-9)
   mean(-(b$result * log(p) + (1 - b$result) * log(1 - p)))
+}
+
+# Walk-forward mean negative log density of the actual (home, away) score
+# pair, under the moment-matched bivariate normal (integrated over G for a
+# tail mixture). A proper score of the whole score distribution: it sees
+# the width, the tails and the correlation, which log loss mostly doesn't.
+# Used to choose the distribution for the simulations (Phase 3).
+sr_score_logdens <- function(b, p) {
+  p <- modifyList(SR_PARAMS, p)
+  eh <- b$home_points - b$pred_home_score; ea <- b$away_points - b$pred_away_score
+  bh <- b$var_h - b$svar_h; ba <- b$var_a - b$svar_a
+  dens <- function(G) {
+    vh <- G * b$svar_h + bh; va <- G * b$svar_a + ba; cv <- G * b$cov_ha
+    det <- vh * va - cv^2
+    q <- (va * eh^2 - 2 * cv * eh * ea + vh * ea^2) / det
+    exp(-0.5 * q) / (2 * pi * sqrt(det))
+  }
+  d <- if (p$tail_mix %in% c("gamma", "invgamma")) {
+    rowMeans(vapply(sr_tail_nodes(p), dens, numeric(nrow(b))))
+  } else dens(1)
+  -log(pmax(d, 1e-300))
+}
+
+sr_fast_logdens <- function(prep, params, seasons = 2000:2016) {
+  b <- sr_fast_backtest(prep, params, seasons)
+  mean(sr_score_logdens(b, params))
+}
+
+# Walk-forward margin MAE of the mean margin (the harness's MAE uses the
+# simulated median, which is within a few tenths of the mean).
+sr_fast_mae <- function(prep, params, seasons = 2000:2016) {
+  b <- sr_fast_backtest(prep, params, seasons)
+  mean(abs(b$mean_margin - b$margin))
+}
+
+# Walk-forward score RMSE (per team score, points): the same quantity as
+# summarise_scores()$score_rmse on a harness run. Used to tune the totals
+# parameters (mu_alpha, mu_reset, conv_alpha).
+sr_fast_rmse <- function(prep, params, seasons = 2000:2016) {
+  b <- sr_fast_backtest(prep, params, seasons)
+  sqrt(mean(c(b$pred_home_score - b$home_points, b$pred_away_score - b$away_points)^2))
 }
