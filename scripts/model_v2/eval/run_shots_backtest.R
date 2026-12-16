@@ -27,6 +27,7 @@ source(here::here("scripts", "model_v2", "eval", "models", "shots_ratings.R"))
 source(here::here("scripts", "model_v2", "eval", "tune_shots.R"))
 source(here::here("scripts", "model_v2", "data", "squiggle.R"))
 source(here::here("scripts", "model_v2", "eval", "report_phase1b.R"))
+source(here::here("scripts", "model_v2", "eval", "report_phase1c.R"))
 
 HELD_OUT <- 2017:2026
 RECENT   <- 2021:2026
@@ -77,6 +78,71 @@ RUNS_1B <- list(
   p1b_coherent  = list(config = "p1b_coherent", seasons = P1B_ALL,
                        label = "Phase 1b coherent (stretch + honest width)")
 )
+
+# Phase 1c runs (Layer A backbone). Each experiment config is its own
+# harness run, 2000-2026. The width runs use p1b_final's means with the
+# walk-forward var_scale (trailing L seasons); p1b_sims is the fixed-width
+# reference. The p1c_no_* runs switch one adopted component off in
+# p1c_final, everything else fixed (not re-tuned): an ablation, not a model.
+RUNS_1C <- list(
+  form         = list(config = "form", seasons = P1B_ALL, label = "p1b_final, form (att/def) instead of VPV"),
+  form_margin  = list(config = "form_margin", seasons = P1B_ALL, label = "p1b_final, form (margin) instead of VPV"),
+  form_vpv     = list(config = "form_vpv", seasons = P1B_ALL, label = "p1b_final + form, VPV kept"),
+  hga_drift    = list(config = "hga_drift", seasons = P1B_ALL, label = "p1b_final + drifting home advantage"),
+  hga_scale    = list(config = "hga_scale", seasons = P1B_ALL, label = "p1b_final + drifting venue-term scale"),
+  rest_short   = list(config = "rest_short", seasons = P1B_ALL, label = "p1b_final + short break (<144h)"),
+  rest_bye     = list(config = "rest_bye", seasons = P1B_ALL, label = "p1b_final + post-bye (10+ days)"),
+  rest_cum     = list(config = "rest_cum", seasons = P1B_ALL, label = "p1b_final + short breaks in last 3"),
+  rest_travel  = list(config = "rest_travel", seasons = P1B_ALL, label = "p1b_final + short break after interstate"),
+  rest_all     = list(config = "rest_all", seasons = P1B_ALL, label = "p1b_final + all rest terms"),
+  totals_month = list(config = "totals_month", seasons = P1B_ALL, label = "p1b_final + month profile of mu"),
+  # Diagnostic, added after hga_drift tuned to 0 on 2000-2016 (before any
+  # held-out run): a fixed strong reset (0.7, no per-game rate), the grid
+  # point that removes most of the 2012-2016 home bias, to show what a
+  # league-level drift does to the held-out biases and what it costs. Not a
+  # candidate (worse 2000-2016 log loss and MAE).
+  hga_reset_diag = list(config = "p1b_final", overrides = list(hga_reset = 0.7), seasons = P1B_ALL,
+                        label = "p1b_final + home-advantage season reset 0.7 (diagnostic)"),
+  width_3      = list(config = "p1b_final", overrides = list(width_wf = 3), seasons = P1B_ALL,
+                      label = "p1b_final, walk-forward width (3 seasons)"),
+  width_5      = list(config = "p1b_final", overrides = list(width_wf = 5), seasons = P1B_ALL,
+                      label = "p1b_final, walk-forward width (5 seasons)"),
+  width_10     = list(config = "p1b_final", overrides = list(width_wf = 10), seasons = P1B_ALL,
+                      label = "p1b_final, walk-forward width (10 seasons)"),
+  p1c_final    = list(config = "p1c_final", seasons = P1B_ALL, label = "Phase 1c final"),
+  p1c_sims     = list(config = "p1c_sims", seasons = P1B_ALL, label = "Phase 1c final, sims width (fixed)"),
+  p1c_sims_wf  = list(config = "p1c_final", overrides = function() list(width_wf = width_choice()$window),
+                      seasons = P1B_ALL, label = "Phase 1c final, walk-forward sims width"),
+  p1c_no_form  = list(config = "p1c_final", overrides = function() p1c_ablation("form"), seasons = P1B_ALL,
+                      label = "Phase 1c final without form (ablation)"),
+  p1c_no_hga   = list(config = "p1c_final", overrides = function() p1c_ablation("hga"), seasons = P1B_ALL,
+                      label = "Phase 1c final without home-advantage drift (ablation)"),
+  p1c_no_rest  = list(config = "p1c_final", overrides = function() p1c_ablation("rest"), seasons = P1B_ALL,
+                      label = "Phase 1c final without the new rest terms (ablation)"),
+  p1c_no_month = list(config = "p1c_final", overrides = function() p1c_ablation("month"), seasons = P1B_ALL,
+                      label = "Phase 1c final without the month profile (ablation)")
+)
+
+# The walk-forward width window chosen on 2000-2016 (choose_width(), saved
+# by `run_shots_backtest.R width_choice`).
+WIDTH_JSON <- v2_data_dir("tuning", "shots_width_choice.json")
+width_choice <- function() jsonlite::read_json(WIDTH_JSON, simplifyVector = TRUE)
+
+# Overrides that switch one component of p1c_final off (NULL if it isn't in).
+p1c_ablation <- function(what) {
+  p <- tuned_params("p1c_final")
+  switch(what,
+    form = if (p$fast %||% "none" != "none") list(fast = "none") else NULL,
+    hga = if ((p$hga_alpha %||% 0) != 0 || (p$hga_scale_alpha %||% 0) != 0 ||
+              (p$hga_reset %||% 0) != 0 || (p$hga_scale_reset %||% 0) != 0)
+      list(hga_alpha = 0, hga_reset = 0, hga_scale_alpha = 0, hga_scale_reset = 0) else NULL,
+    rest = if (any(vapply(c("b_short", "b_bye", "b_cum", "b_short_travel"),
+                          function(n) (p[[n]] %||% 0) != 0, TRUE)))
+      list(b_short = 0, b_bye = 0, b_cum = 0, b_short_travel = 0) else NULL,
+    month = if ((p$mu_season %||% "none") != "none") list(mu_season = "none") else NULL)
+}
+
+all_runs <- function() c(RUNS, RUNS_1B, RUNS_1C)
 
 backtest_path <- function(run, suffix = "") {
   v2_data_dir("backtests", paste0("shots_", run, suffix, ".parquet"))
@@ -139,8 +205,12 @@ save_run <- function(scored, run) {
 }
 
 run_config <- function(run, matches, travel) {
-  r <- c(RUNS, RUNS_1B)[[run]]
-  pars <- modifyList(tuned_params(r$config), r$overrides %||% list())
+  r <- all_runs()[[run]]
+  ov <- if (is.function(r$overrides)) r$overrides() else r$overrides
+  if (is.function(r$overrides) && is.null(ov)) {
+    message(run, ": component not in p1c_final, skipped"); return(invisible(NULL))
+  }
+  pars <- modifyList(tuned_params(r$config), ov %||% list())
   mod <- shots_ratings_model(pars, name = r$label, travel = travel)
   t0 <- Sys.time()
   s <- walk_forward(mod, matches, seasons = r$seasons, mode = "round", verbose = FALSE)
@@ -410,7 +480,13 @@ if (sys.nframe() == 0) {
   matches <- read_cache(v2_data_dir("matches.parquet"))
   travel <- load_travel()
   for (a in args) {
-    if (a %in% c(names(RUNS), names(RUNS_1B))) run_config(a, matches, travel)
+    if (a %in% names(all_runs())) run_config(a, matches, travel)
+    else if (a == "width_choice") {
+      w <- choose_width(sr_prepare(matches, travel))
+      jsonlite::write_json(w, WIDTH_JSON, auto_unbox = TRUE, pretty = TRUE, digits = 8)
+      print(w)
+    }
+    else if (a == "report_1c") { r <- write_results_1c(); print(r$views, n = 200, width = 200) }
     else if (a == "ml_tune_1b") ml_tune(matches, travel, "p1b_final", ML_1B_JSON)
     else if (a %in% c("xgboost_1b", "glmnet_1b"))
       run_ml(sub("_1b$", "", a), matches, travel, "p1b_final", ML_1B_JSON, paste0("1b_", sub("_1b$", "", a)))

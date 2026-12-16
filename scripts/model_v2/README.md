@@ -102,3 +102,31 @@ Write-up: `docs/model-v2/phase1b-venue-values.md`; generated tables:
 ## Tests
 
 `Rscript tests/model_v2/run_tests.R`
+
+## Phase 1c: Layer A backbone (form, home advantage, rest, totals, width)
+
+Write-up: `docs/model-v2/phase1c-layer-a.md`; generated tables:
+`docs/model-v2/phase1c-results.md`. Every switch is off by default, so
+Phase 1 combined and `p1b_final` reproduce exactly (`tests/model_v2/test-phase1c.R`).
+
+- Two-timescale ratings: `fast = "attdef" | "margin"` adds a fast "form"
+  component next to the slow ratings, with `fast_k` (learning rate),
+  `fast_decay` (retention each game) and `fast_carry` (season carry).
+- Time-varying home advantage: `hga_alpha` (per game) with `hga_reset`
+  (season reset toward last season's observed home edge), or a learned
+  multiplier on the whole venue term (`hga_scale_alpha`, `hga_scale_reset`).
+- Rest / fatigue: `sr_schedule_features()` builds per team-game breaks in days
+  and hours (kick-off times are in `matches.parquet`), team byes, short breaks
+  in the last three games and short-break-after-interstate flags, from the
+  fixture only. Model terms `b_short` (break < `short_hours`), `b_bye`,
+  `b_cum`, `b_short_travel`. `eval/rest_analysis.R` is the 2000-2016
+  descriptive analysis the variants were specified from.
+- Totals: `mu_season = "month"` with `mu_m3`..`mu_m9` (June = 0): a month
+  profile on top of the deseasonalised league mean.
+- Width: `width_wf = L` re-fits `var_scale` at each season start on the
+  trailing L seasons' score log density (`sr_width_fit()`).
+- `tune_shots.R`: `PHASE1C_CONFIGS` and the selection rules `choose_form()`,
+  `choose_hga()`, `choose_rest()`, `choose_totals()`, `choose_width()`;
+  the final chain is `p1c_loc -> p1c_totals -> p1c_final -> p1c_sims`.
+- `run_shots_backtest.R`: runs in `RUNS_1C`, `width_choice`, and `report_1c`
+  (`report_phase1c.R`).
