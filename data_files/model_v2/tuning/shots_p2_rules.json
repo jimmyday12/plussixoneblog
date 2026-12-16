@@ -1,0 +1,40 @@
+{
+  "a_form": false,
+  "b1_form": false,
+  "b1_config": "p2_b1_noform",
+  "boot_form_b1": {
+    "games": 827,
+    "gain": 0,
+    "lo": 0,
+    "hi": 0,
+    "gain_bits": 0,
+    "adopt": false
+  },
+  "boot_form_a": {
+    "games": 827,
+    "gain": -0.00088079,
+    "lo": -0.00295131,
+    "hi": 0.00120909,
+    "gain_bits": -1.05087601,
+    "adopt": false
+  },
+  "adopt_b1": true,
+  "boot_b1_vs_a": {
+    "games": 827,
+    "gain": 0.01281972,
+    "lo": 0.00523059,
+    "hi": 0.0206779,
+    "gain_bits": 15.29532077,
+    "adopt": true
+  },
+  "ll_2013_2016": {
+    "b1_named": 0.53363562,
+    "b1_expected": 0.54481333,
+    "b1_none": 0.54645535,
+    "layer_a": 0.54645535
+  },
+  "level2": true,
+  "level3": "b1_backbone",
+  "lu_n": 8,
+  "rule": "adopt if the 10% quantile of the round-block bootstrap mean per-game log-loss gain (2013-2016, B = 5000) > 0"
+}

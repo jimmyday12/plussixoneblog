@@ -142,7 +142,39 @@ p1c_ablation <- function(what) {
     month = if ((p$mu_season %||% "none") != "none") list(mu_season = "none") else NULL)
 }
 
-all_runs <- function() c(RUNS, RUNS_1B, RUNS_1C)
+# Phase 2 runs (Layer B, lineups), 2012-2026 (2012 is burn-in for player
+# values, 2013-2016 the tuning window). Every run uses the walk-forward
+# width (width_wf = 10) for its simulations and the travel table with the
+# lineup columns. Which configs they use comes from the selection rules
+# (choose_form_2(), choose_b1() in tune_shots.R), saved by `p2_rules` before
+# any of these runs.
+P2_ALL <- 2012:2026
+P2_RULES_JSON <- v2_data_dir("tuning", "shots_p2_rules.json")
+P2_B2_JSON <- v2_data_dir("tuning", "shots_p2_b2.json")
+p2_rules <- function() jsonlite::read_json(P2_RULES_JSON, simplifyVector = TRUE)
+WF10 <- list(width_wf = 10)
+RUNS_2 <- list(
+  p2_a       = list(config = "p1c_final", seasons = P2_ALL,
+                    overrides = function() c(if (!p2_rules()$a_form) list(fast = "none"), WF10),
+                    label = "Layer A (form by rule F), walk-forward width"),
+  p2_b1      = list(config = function() p2_rules()$b1_config, overrides = WF10, seasons = P2_ALL,
+                    label = "Layer B1, named lineups (level i)"),
+  p2_b1_exp  = list(config = "p2_b1_exp", overrides = WF10, seasons = P2_ALL,
+                    label = "Layer B1, expected lineups (level ii)"),
+  p2_b1_none = list(config = function() p2_rules()$b1_config, overrides = c(list(lineup = "none"), WF10),
+                    seasons = P2_ALL, label = "Layer B1 backbone, no lineups (level iii)"),
+  # the production chain: named, falling back per game to expected, then none
+  p2_prod    = list(config = function() p2_rules()$b1_config, seasons = P2_ALL,
+                    overrides = function() c(list(beta_lu_exp = if (p2_rules()$level2)
+                      tuned_params("p2_b1_exp")$beta_lu_exp else 0), WF10),
+                    label = "Layer B1 production chain (named > expected > none)"),
+  # ablations: lineups on top of p1c_final unchanged (its form kept), by window
+  p2_n4      = list(config = "p2_n4", overrides = WF10, seasons = P2_ALL, label = "p1c_final + lineups, N = 4 (ablation)"),
+  p2_n8      = list(config = "p2_n8", overrides = WF10, seasons = P2_ALL, label = "p1c_final + lineups, N = 8 (ablation)"),
+  p2_n16     = list(config = "p2_n16", overrides = WF10, seasons = P2_ALL, label = "p1c_final + lineups, N = 16 (ablation)")
+)
+
+all_runs <- function() c(RUNS, RUNS_1B, RUNS_1C, RUNS_2)
 
 backtest_path <- function(run, suffix = "") {
   v2_data_dir("backtests", paste0("shots_", run, suffix, ".parquet"))
@@ -210,7 +242,8 @@ run_config <- function(run, matches, travel) {
   if (is.function(r$overrides) && is.null(ov)) {
     message(run, ": component not in p1c_final, skipped"); return(invisible(NULL))
   }
-  pars <- modifyList(tuned_params(r$config), ov %||% list())
+  cfg <- if (is.function(r$config)) r$config() else r$config
+  pars <- modifyList(tuned_params(cfg), ov %||% list())
   mod <- shots_ratings_model(pars, name = r$label, travel = travel)
   t0 <- Sys.time()
   s <- walk_forward(mod, matches, seasons = r$seasons, mode = "round", verbose = FALSE)
@@ -273,6 +306,53 @@ run_ml <- function(engine, matches, travel, backbone = ML_BACKBONE,
                            travel = travel, name = paste0(lab, " + ", engine, " residual"))
   s <- walk_forward(mod, matches, seasons = ALL, mode = "round", verbose = FALSE)
   save_run(s, run_name)
+}
+
+# ── Phase 2 B2: residual layer with lineup features ─────────────────────────
+# On the Layer A backbone chosen by rule F (p2_a's parameters). Tuned by
+# season CV within 2013-2016; the engine with the lower CV MAE is run.
+p2_b2_base <- function() modifyList(tuned_params("p1c_final"),
+                                    c(if (!p2_rules()$a_form) list(fast = "none"), WF10))
+
+p2_b2_tune <- function(matches, travel_lu) {
+  source(here::here("scripts", "model_v2", "eval", "models", "lineup_ml.R"))
+  pars <- modifyList(p2_b2_base(), list(record = TRUE))
+  mod <- shots_ratings_model(pars, travel = travel_lu, samples = FALSE)
+  h <- matches %>% filter(!is.na(result), season <= max(TUNE_SEASONS_2)) %>% arrange(date, game_id)
+  mod$predict(h, h %>% slice_tail(n = 1) %>% select(-any_of(RESULT_COLS)), list(season = 2016))
+  d <- b2_training_frame(mod$state()$state, travel_lu, p2_rules()$lu_n)
+  out <- list(lu_n = p2_rules()$lu_n, rows = nrow(d))
+  for (eng in c("xgboost", "glmnet")) {
+    out[[eng]] <- tune_b2(d, eng)
+    message(eng, ": CV MAE ", round(out[[eng]]$cv_mae, 3), " vs backbone ", round(out[[eng]]$backbone_cv_mae, 3))
+  }
+  out$engine <- if (out$xgboost$cv_mae <= out$glmnet$cv_mae) "xgboost" else "glmnet"
+  jsonlite::write_json(out, P2_B2_JSON, auto_unbox = TRUE, pretty = TRUE, digits = 8)
+  out
+}
+
+p2_b2_run <- function(matches, travel_lu) {
+  source(here::here("scripts", "model_v2", "eval", "models", "lineup_ml.R"))
+  j <- jsonlite::read_json(P2_B2_JSON, simplifyVector = TRUE)
+  mod <- b2_model(p2_b2_base(), j$engine, j[[j$engine]]$best, travel_lu, j$lu_n,
+                  name = paste0("Layer B2 (", j$engine, " residual, lineup features)"))
+  s <- walk_forward(mod, matches, seasons = P2_ALL, mode = "round", verbose = FALSE)
+  save_run(s, "p2_b2")
+}
+
+# Rule B2 (written before the B2 run): B2 is adopted over its base (p2_a)
+# if the round-block bootstrap of its per-game log-loss gain on the harness
+# rows of 2014-2016 (2013 has no fit) has a 90% lower bound above 0. If both
+# B1 and B2 are adopted, the one with the larger mean gain over p2_a on
+# 2014-2016 harness rows ships.
+choose_b2 <- function() {
+  rows <- function(run) read_cache(backtest_path(run)) %>% filter(season %in% 2014:2016) %>%
+    mutate(ll = log_loss(prob_home, result), round_key = paste(season, round_number))
+  a <- rows("p2_a"); b2 <- rows("p2_b2"); b1 <- rows("p2_b1")
+  g2 <- boot_ll_gain(b2, a); g1 <- boot_ll_gain(b1, a)
+  ship <- if (g2$adopt && p2_rules()$adopt_b1) { if (g2$gain > g1$gain) "B2" else "B1" }
+          else if (g2$adopt) "B2" else if (p2_rules()$adopt_b1) "B1" else "A"
+  list(b2 = g2, b1_harness = g1, ship = ship)
 }
 
 # ── Comparison with v1 ───────────────────────────────────────────────────────
@@ -479,8 +559,27 @@ if (sys.nframe() == 0) {
   if (!length(args)) args <- c(names(RUNS), "temperature", "ml_tune", "xgboost", "glmnet", "report")
   matches <- read_cache(v2_data_dir("matches.parquet"))
   travel <- load_travel()
+  if (any(grepl("^p2_|report_2", args))) {
+    source(here::here("scripts", "model_v2", "eval", "models", "lineups.R"))
+    travel_lu <- add_lineups(travel)
+  }
   for (a in args) {
-    if (a %in% names(all_runs())) run_config(a, matches, travel)
+    if (a %in% names(RUNS_2)) run_config(a, matches, travel_lu)
+    else if (a %in% names(all_runs())) run_config(a, matches, travel)
+    else if (a == "p2_rules") {
+      prep <- sr_prepare(matches, travel_lu)
+      fo <- choose_form_2(prep); b1 <- choose_b1(prep, fo)
+      out <- list(a_form = fo$a_form, b1_form = fo$b1_form, b1_config = fo$b1_config,
+                  boot_form_b1 = fo$boot_b1, boot_form_a = fo$boot_a,
+                  adopt_b1 = b1$adopt, boot_b1_vs_a = b1$boot, ll_2013_2016 = as.list(b1$ll),
+                  level2 = b1$level2, level3 = b1$level3, lu_n = choose_lu_n(),
+                  rule = "adopt if the 10% quantile of the round-block bootstrap mean per-game log-loss gain (2013-2016, B = 5000) > 0")
+      jsonlite::write_json(out, P2_RULES_JSON, auto_unbox = TRUE, pretty = TRUE, digits = 8)
+      str(out)
+    }
+    else if (a == "p2_b2_tune") p2_b2_tune(matches, travel_lu)
+    else if (a == "p2_b2") p2_b2_run(matches, travel_lu)
+    else if (a == "report_2") { source(here::here("scripts", "model_v2", "eval", "report_phase2.R")); r <- write_results_2(); print(r$views, n = 200, width = 200) }
     else if (a == "width_choice") {
       w <- choose_width(sr_prepare(matches, travel))
       jsonlite::write_json(w, WIDTH_JSON, auto_unbox = TRUE, pretty = TRUE, digits = 8)
