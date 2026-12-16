@@ -30,3 +30,7 @@ RPROFILE
 Rscript -e 'install.packages(c("tidyverse", "fitzRoy", "here", "arrow", "testthat",
                                "lubridate", "jsonlite", "httr", "cli",
                                "tibbletime", "elo", "fst"))'
+
+# 4. Phase 1 (residual ML layer): tidymodels, xgboost, glmnet; lightgbm and
+#    bonsai for later experiments.
+Rscript -e 'install.packages(c("tidymodels", "xgboost", "glmnet", "lightgbm", "bonsai"))'

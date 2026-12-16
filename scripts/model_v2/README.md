@@ -48,6 +48,28 @@ before the cut-off (back to 1897), the fixtures with results removed, and
 `prob_home`, `pred_margin`, and optionally `pred_home_score`,
 `pred_away_score` and `score_samples` (list of n x 2 matrices).
 
+## Phase 1: shots-ratings model (`eval/models/shots_ratings.R`)
+
+Scoring-shot attack/defence ratings (MoSSBODS-style), negative binomial
+shots joined by a Gaussian copula, binomial goals. Write-up:
+`docs/model-v2/phase1-shots-model.md`; generated tables:
+`docs/model-v2/phase1-shots-results.md`.
+
+- `shots_ratings_model(params)`: harness model. The pass is cached on the
+  history, so a 2012-2026 backtest with 4,000 samples a game takes under a
+  minute. `tuned_params("combined")` (from `tune_shots.R`) is the
+  recommended configuration; `SR_PARAMS` documents every switch.
+- `sr_prepare()` + `sr_fast_backtest()` / `sr_fast_loss()`: the same
+  walk-forward with an analytic normal probability (for tuning).
+- `tune_shots.R <config>`: L-BFGS-B on 2000-2016 walk-forward log loss,
+  writes `data_files/model_v2/tuning/shots_<config>.json`.
+- `models/residual_ml.R`: tidymodels residual layer (xgboost / glmnet) on
+  the backbone's residual, refitted each season, trained only on the
+  backbone's pre-game state for past games.
+- `run_shots_backtest.R [runs] [report]`: harness runs to
+  `data_files/model_v2/backtests/shots_<run>.parquet` (+ `_dist` with PIT
+  and coverage), bootstrap vs v1, and the results file.
+
 ## Tests
 
 `Rscript tests/model_v2/run_tests.R`
