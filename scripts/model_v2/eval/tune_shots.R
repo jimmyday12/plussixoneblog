@@ -193,6 +193,165 @@ tune_alternating <- function(config, prep) {
        seasons = range(TUNE_SEASONS))
 }
 
+# ── Phase 1c configs (Layer A backbone) ─────────────────────────────────────
+# Every config starts from p1b_final and is tuned on 2000-2016 walk-forward
+# only. The selection rules (choose_*() below) were written before any
+# Phase 1c harness run. ADOPT_LL: a component is adopted only if it lowers
+# the 2000-2016 walk-forward log loss by more than this per game (about 0.3
+# nats over the window's ~3,100 games), so a nested model that the optimiser
+# can always match doesn't get in on noise.
+ADOPT_LL <- 1e-4
+ADOPT_RMSE <- 0.01   # points, for the totals profile (score RMSE)
+
+# p1b_final's log-loss parameter set (all but the totals parameters)
+p1b_tune <- c(combined_tune[setdiff(names(combined_tune), "mu_alpha")], vpv_tuning)
+loc_tune <- combined_tune[setdiff(names(combined_tune), "mu_alpha")]
+fast_tuning <- list(fast_k = c(0.03, 0, 0.3), fast_decay = c(0.8, 0.3, 1),
+                    fast_carry = c(0.3, 0, 1))
+hga_drift_tuning <- list(hga_alpha = c(0.001, 0, 0.02), hga_reset = c(0.3, 0, 1))
+hga_scale_tuning <- list(hga_scale_alpha = c(0.0005, 0, 0.01), hga_scale_reset = c(0.3, 0, 1))
+rest_tuning <- list(b_rest = c(-0.08, -0.5, 0.5))
+rest_terms <- list(b_short = c(0, -2, 2), b_bye = c(0, -2, 2), b_cum = c(0, -2, 2),
+                   b_short_travel = c(0, -2, 2))
+month_tuning <- list(mu_m3 = c(0, -4, 4), mu_m4 = c(0, -4, 4), mu_m5 = c(0, -4, 4),
+                     mu_m7 = c(0, -4, 4), mu_m8 = c(0, -4, 4), mu_m9 = c(0, -4, 4))
+
+PHASE1C_CONFIGS <- list(
+  # 1. Two-timescale ratings: a fast "form" component next to the slow
+  #    attack/defence ratings, in place of vpv_state (form, form_margin) or
+  #    alongside it (form_vpv, whose mode is the better of the first two).
+  form        = list(base = "p1b_final", fixed = list(vpv = "none", fast = "attdef"),
+                     tune = c(loc_tune, fast_tuning)),
+  form_margin = list(base = "p1b_final", fixed = list(vpv = "none", fast = "margin"),
+                     tune = c(loc_tune, fast_tuning)),
+  form_vpv    = list(base = "p1b_final", fixed = list(fast = NA),
+                     tune = c(p1b_tune, fast_tuning)),
+  # 2. Time-varying league home advantage: per-game learning rate plus a
+  #    season reset toward last season's observed home edge (additive), or
+  #    the same on a multiplier of the whole venue term (scale).
+  hga_drift   = list(base = "p1b_final", tune = c(p1b_tune, hga_drift_tuning)),
+  hga_scale   = list(base = "p1b_final", tune = c(p1b_tune, hga_scale_tuning)),
+  # 3. Rest / fatigue, pre-specified from rest_analysis.R (2000-2016 only):
+  #    only the rest coefficients are tuned, the rest of p1b_final is fixed.
+  rest_short  = list(base = "p1b_final", tune = c(rest_tuning, rest_terms["b_short"])),
+  rest_bye    = list(base = "p1b_final", tune = c(rest_tuning, rest_terms["b_bye"])),
+  rest_cum    = list(base = "p1b_final", tune = c(rest_tuning, rest_terms["b_cum"])),
+  rest_travel = list(base = "p1b_final", tune = c(rest_tuning, rest_terms["b_short_travel"])),
+  rest_all    = list(base = "p1b_final", tune = c(rest_tuning, rest_terms)),
+  # 4. Within-season scoring: a month profile of mu (June = 0), tuned with
+  #    the totals parameters on score RMSE.
+  totals_month = list(base = "p1b_final", objective = "score_rmse",
+                      fixed = list(mu_season = "month"),
+                      tune = c(totals_tuning, month_tuning)),
+  # Final, in order: the adopted location components together (log loss),
+  # then the totals (score RMSE), then the log-loss parameters again with
+  # the totals fixed, then the sims width (score log density). Modes and
+  # tuning lists are filled in by resolve_1c() from the choose_*() rules.
+  p1c_loc     = list(base = "p1b_final", fixed = list(), tune = list()),
+  p1c_totals  = list(base = "p1c_loc", objective = "score_rmse", fixed = list(), tune = totals_tuning),
+  p1c_final   = list(base = "p1c_totals", fixed = list(), tune = list()),
+  p1c_sims    = list(base = "p1c_final", objective = "score_logdens",
+                     tune = list(var_scale = c(1.09, 0.6, 1.6)))
+)
+TUNE_CONFIGS <- c(TUNE_CONFIGS, PHASE1C_CONFIGS)
+
+tuned_loss <- function(cfg, what = "log_loss") {
+  j <- jsonlite::read_json(v2_data_dir("tuning", paste0("shots_", cfg, ".json")))
+  j[[what]]
+}
+
+# Rule 1: the better form mode (2000-2016 log loss) is adopted if it beats
+# p1b_final by ADOPT_LL; it replaces vpv_state unless keeping vpv_state as
+# well (form_vpv) is better by ADOPT_LL.
+choose_form <- function() {
+  best <- best_tuned(c("form", "form_margin"))
+  mode <- if (best == "form") "attdef" else "margin"
+  if (!file.exists(v2_data_dir("tuning", "shots_form_vpv.json")))
+    return(list(adopt = NA, mode = mode, keep_vpv = NA, config = best))
+  adopt <- min(tuned_loss(best), tuned_loss("form_vpv")) < tuned_loss("p1b_final") - ADOPT_LL
+  keep_vpv <- tuned_loss("form_vpv") < tuned_loss(best) - ADOPT_LL
+  list(adopt = adopt, mode = mode, keep_vpv = keep_vpv,
+       config = if (keep_vpv) "form_vpv" else best)
+}
+# Rule 2: the better home-advantage variant, if it beats p1b_final by ADOPT_LL.
+choose_hga <- function() {
+  best <- best_tuned(c("hga_drift", "hga_scale"))
+  list(adopt = tuned_loss(best) < tuned_loss("p1b_final") - ADOPT_LL, config = best)
+}
+# Rule 3: the best rest variant, if it beats p1b_final by ADOPT_LL.
+choose_rest <- function() {
+  best <- best_tuned(c("rest_short", "rest_bye", "rest_cum", "rest_travel", "rest_all"))
+  list(adopt = tuned_loss(best) < tuned_loss("p1b_final") - ADOPT_LL, config = best)
+}
+# Rule 4: the month profile, if it lowers p1b_final's 2000-2016 score RMSE
+# by ADOPT_RMSE points.
+choose_totals <- function() {
+  list(adopt = tuned_loss("totals_month", "score_rmse") <
+         tuned_loss("p1b_final", "score_rmse") - ADOPT_RMSE, config = "totals_month")
+}
+# Rule 5: the trailing window for the walk-forward width, by 2000-2016 mean
+# score log density on p1b_final (L in 3, 5, 10 seasons). It is reported
+# next to the fixed width (p1b_sims, 1.095); whether it replaces it is
+# judged on 2000-2016 score log density too.
+WIDTH_WINDOWS <- c(3, 5, 10)
+choose_width <- function(prep, base = "p1b_final") {
+  p <- tuned_params(base)
+  ld <- vapply(WIDTH_WINDOWS, function(L) sr_fast_logdens(prep, modifyList(p, list(width_wf = L)),
+                                                          TUNE_SEASONS), 0)
+  fixed <- sr_fast_logdens(prep, tuned_params(sub("final$", "sims", base)), TUNE_SEASONS)
+  list(window = WIDTH_WINDOWS[which.min(ld)], logdens = setNames(ld, WIDTH_WINDOWS),
+       fixed_logdens = fixed, adopt = min(ld) < fixed)
+}
+
+# Fill in the Phase 1c chain from the rules. Each adopted component brings
+# its mode and its own tuned values (as starting points) and parameters.
+resolve_1c <- function(config, cfg) {
+  if (identical(config, "form_vpv")) cfg$fixed$fast <- choose_form()$mode
+  if (config %in% c("p1c_loc", "p1c_final")) {
+    fo <- choose_form(); hg <- choose_hga(); re <- choose_rest()
+    fixed <- list(); tune <- if (isTRUE(fo$adopt) && !fo$keep_vpv) loc_tune else p1b_tune
+    if (isTRUE(fo$adopt)) {
+      fp <- tuned_params(fo$config)
+      fixed <- c(fixed, list(fast = fp$fast, vpv = fp$vpv))
+      ft <- fast_tuning
+      for (nm in names(ft)) ft[[nm]][1] <- fp[[nm]]
+      tune <- c(tune, ft)
+      if (!fo$keep_vpv) fixed$vpv <- "none"
+    }
+    if (isTRUE(hg$adopt)) {
+      hp <- tuned_params(hg$config)
+      ht <- if (hg$config == "hga_drift") hga_drift_tuning else hga_scale_tuning
+      for (nm in names(ht)) ht[[nm]][1] <- hp[[nm]]
+      tune <- c(tune, ht)
+    }
+    if (isTRUE(re$adopt)) {
+      rp <- tuned_params(re$config)
+      rt <- TUNE_CONFIGS[[re$config]]$tune
+      for (nm in names(rt)) rt[[nm]][1] <- rp[[nm]]
+      tune <- c(tune[setdiff(names(tune), names(rt))], rt)
+    }
+    # p1c_loc starts each component from its own tuning; p1c_final from p1c_totals
+    if (config == "p1c_loc") {
+      start <- list()
+      if (isTRUE(fo$adopt)) start <- c(start, tuned_params(fo$config)[names(fast_tuning)])
+      if (isTRUE(hg$adopt)) start <- c(start, tuned_params(hg$config)[names(if (hg$config == "hga_drift")
+        hga_drift_tuning else hga_scale_tuning)])
+      if (isTRUE(re$adopt)) start <- c(start, tuned_params(re$config)[names(TUNE_CONFIGS[[re$config]]$tune)])
+      fixed <- c(fixed, start)
+    }
+    cfg$fixed <- modifyList(cfg$fixed %||% list(), fixed)
+    cfg$tune <- tune
+  }
+  if (identical(config, "p1c_totals") && isTRUE(choose_totals()$adopt)) {
+    tp <- tuned_params("totals_month")
+    mt <- month_tuning
+    for (nm in names(mt)) mt[[nm]][1] <- tp[[nm]]
+    cfg$fixed$mu_season <- "month"
+    cfg$tune <- c(cfg$tune, mt)
+  }
+  cfg
+}
+
 # The choices made on 2000-2016 tuning loss (never on test seasons).
 best_tuned <- function(configs) {
   l <- vapply(configs, function(cfg) {
@@ -225,6 +384,7 @@ choose_dist <- function() {
 
 resolve_config <- function(config) {
   cfg <- TUNE_CONFIGS[[config]]
+  if (config %in% names(PHASE1C_CONFIGS)) cfg <- resolve_1c(config, cfg)
   if (identical(config, "p1b_totals")) cfg$base <- paste0("vpv_", choose_vpv())
   if (identical(config, "p1b_final")) {
     cfg$fixed$tail_mix <- choose_tail()
