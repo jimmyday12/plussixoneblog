@@ -6,7 +6,7 @@
 #   AFL.com.au  fetch_player_stats_afl()  2012+, includes AFL Player Rating
 #               points (ratingPoints), SuperCoach-style dreamTeamPoints, etc.
 #   AFL.com.au  fetch_lineup_afl()        selected teams per round. For past
-#               rounds this is the final 22 (plus SUB); from 2025 it also
+#               rounds this is the final 22 (plus SUB); from 2024 it also
 #               lists emergencies (position EMERG).
 #   fryzigg     fetch_player_stats_fryzigg() reads http://www.fryziggafl.net,
 #               plain HTTP only. Not reachable from the cloud environment
