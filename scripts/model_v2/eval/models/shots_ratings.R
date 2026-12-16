@@ -73,6 +73,14 @@
 # marginals are unchanged, only the joint tails. The fast path integrates
 # the normal approximation over G for the mixtures; for the t copula it
 # keeps the normal approximation (harness only).
+# ── Phase 2 (Layer B) ──
+# Lineup adjustment at prediction time only: V += beta_lu x (L_home - L_away),
+# L from models/lineups.R (named team minus the typical 22 of the last lu_n
+# games, rating points). The columns come in on the travel table
+# (add_lineups()); without them, or with lineup = "none", nothing changes.
+# Each game degrades named -> expected -> none when a level is missing
+# (sr_lineup_term), and any error gives "none". The pass (ratings) never
+# sees L: Layer A is earned with the lineups that actually played.
 # Margin stretch: at prediction time only, the expected shot margin is
 # multiplied by `stretch` and the expected total kept (the pass, and so the
 # ratings, are unchanged). On 2000-2016 the actual margin regresses on the
@@ -135,7 +143,12 @@ SR_PARAMS <- list(
   b_short_travel = 0,        # short break after an interstate game
   mu_season     = "none",    # "none" or "month": within-season profile of mu
   mu_m3 = 0, mu_m4 = 0, mu_m5 = 0, mu_m6 = 0, mu_m7 = 0, mu_m8 = 0, mu_m9 = 0,
-  width_wf      = 0          # >0: var_scale re-fitted each season on this many trailing seasons
+  width_wf      = 0,         # >0: var_scale re-fitted each season on this many trailing seasons
+  # Phase 2, Layer B (defaults reproduce Phase 1c)
+  lineup        = "none",    # prediction-time lineup level: "none", "named" or "expected"
+  beta_lu       = 0,         # shots per rating point of (L_home - L_away), named lineups
+  beta_lu_exp   = NA,        # the same for the expected-lineup level (NA: beta_lu)
+  lu_n          = 8          # typical-22 window (games); lineup columns lu_*_<n>_h/_a
 )
 
 sr_params <- function(...) modifyList(SR_PARAMS, list(...))
@@ -254,8 +267,34 @@ sr_features <- function(d, travel, team_index) {
     hs = num("home_goals") + num("home_behinds"),
     as = num("away_goals") + num("away_behinds"),
     hg = num("home_goals"), ag = num("away_goals"),
-    hp = num("home_points"), ap = num("away_points")
+    hp = num("home_points"), ap = num("away_points"),
+    # Phase 2: lineup features (NULL without lineup columns on the travel table)
+    lu = if (any(startsWith(names(t), "lu_"))) as.data.frame(t[, startsWith(names(t), "lu_"), drop = FALSE]) else NULL
   )
+}
+
+# Phase 2 lineup term, in shots (home minus away), for fixtures f[i]. The
+# level used per game is "named", "expected" or "none" (missing data or an
+# error both fall through to the next level).
+sr_lineup_term <- function(f, p, i = seq_len(f$n)) {
+  n <- length(i)
+  lvl <- p$lineup %||% "none"
+  none <- list(term = numeric(n), source = rep("none", n), dL = rep(NA_real_, n))
+  if (lvl == "none" || is.null(f$lu)) return(none)
+  tryCatch({
+    get <- function(level) {
+      h <- f$lu[[paste0("lu_", level, "_", p$lu_n, "_h")]]
+      a <- f$lu[[paste0("lu_", level, "_", p$lu_n, "_a")]]
+      if (is.null(h) || is.null(a)) rep(NA_real_, n) else as.numeric(h[i]) - as.numeric(a[i])
+    }
+    dn <- if (lvl == "named") get("named") else rep(NA_real_, n)
+    de <- get("exp")
+    be <- if (is.na(p$beta_lu_exp %||% NA)) p$beta_lu else p$beta_lu_exp
+    src <- ifelse(!is.na(dn), "named", ifelse(!is.na(de), "expected", "none"))
+    term <- ifelse(!is.na(dn), p$beta_lu * dn, ifelse(!is.na(de), be * de, 0))
+    if (any(!is.finite(term))) stop("non-finite lineup term")
+    list(term = term, source = src, dL = ifelse(!is.na(dn), dn, de))
+  }, error = function(e) none)
 }
 
 venue_term <- function(f, p, i = seq_len(f$n)) {
@@ -653,7 +692,8 @@ sr_predict_moments <- function(st, f, idx, p, team_names) {
   } else p$vpv_w * (sr_vpv_value(st, p, h, f$vi[idx], f$si[idx]) -
                     sr_vpv_value(st, p, a, f$vi[idx], f$si[idx]))
   gmv <- if (p$fast == "margin") st$gm[h] - st$gm[a] else 0
-  V <- (st$hscale %||% 1) * venue_term(f, p, idx) + (st$hadj %||% 0) + vpv + gmv
+  lu <- sr_lineup_term(f, p, idx)
+  V <- (st$hscale %||% 1) * venue_term(f, p, idx) + (st$hadj %||% 0) + vpv + gmv + lu$term
   prof <- mu_profile(f, p, idx)
   gatt <- st$gatt %||% numeric(length(st$att)); gdef <- st$gdef %||% numeric(length(st$att))
   mh <- (st$mu + prof + st$att[h] + gatt[h] - st$def[a] - gdef[a] + V / 2) * len
@@ -704,7 +744,7 @@ sr_predict_moments <- function(st, f, idx, p, team_names) {
   list(game_id = f$game_id[idx], mh = mh, ma = ma, ch = ch, ca = ca,
        pred_home_score = ph, pred_away_score = pa,
        mean_margin = ph - pa, sd_margin = msd,
-       prob_normal = prob, vpv = vpv,
+       prob_normal = prob, vpv = vpv, lu_term = lu$term, lu_source = lu$source, lu_dL = lu$dL,
        var_h = vh, var_a = va, cov_ha = cv, svar_h = svh, svar_a = sva,
        size = dp$size, sd = dp$sd, rho = dp$rho, len = len,
        var_scale_used = if ((p$width_wf %||% 0) > 0 && !is.na(st$vs_wf %||% NA_real_)) st$vs_wf else p$var_scale,
@@ -844,6 +884,9 @@ shots_ratings_model <- function(params = SR_PARAMS, name = "Shots ratings",
                   mean_margin = mo$mean_margin, sd_margin = mo$sd_margin,
                   prob_normal = mo$prob_normal)
     if (p$width_wf > 0) out$var_scale_used <- mo$var_scale_used
+    if ((p$lineup %||% "none") != "none") {
+      out$lu_term <- mo$lu_term; out$lineup_source <- mo$lu_source; out$lu_dL <- mo$lu_dL
+    }
     if (p$hga_alpha != 0 || p$hga_reset != 0 || p$hga_scale_alpha != 0 || p$hga_scale_reset != 0) {
       out$hadj <- mo$hadj; out$hscale <- mo$hscale
     }
@@ -905,7 +948,8 @@ sr_fast_backtest <- function(prep, params, seasons = 2000:2016) {
                        svar_h = mo$svar_h, svar_a = mo$svar_a, cov_ha = mo$cov_ha,
                        var_h = mo$var_h, var_a = mo$var_a,
                        pred_home_score = mo$pred_home_score,
-                       pred_away_score = mo$pred_away_score)
+                       pred_away_score = mo$pred_away_score,
+                       lu_term = mo$lu_term, lineup_source = mo$lu_source)
   }
   out <- bind_rows(res)
   out %>% left_join(prep$m %>% select(game_id, season, round_key, home_team, away_team,

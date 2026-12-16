@@ -255,6 +255,113 @@ PHASE1C_CONFIGS <- list(
 )
 TUNE_CONFIGS <- c(TUNE_CONFIGS, PHASE1C_CONFIGS)
 
+# ── Phase 2 configs (Layer B: lineups) ───────────────────────────────────────
+# Tuned on walk-forward 2013-2016 only (2012 is burn-in for player values),
+# on top of p1c_final. Everything below, configs and the selection rules
+# choose_*_2(), was written before any Phase 2 harness run. Lineup columns
+# come from models/lineups.R (player-value parameters from
+# eval/lineup_analysis.R, 2012-2016). B1 adds beta_lu x (L_home - L_away)
+# shots to the venue term at prediction time.
+#   p2_n4 / p2_n8 / p2_n16  the typical-22 window: beta alone on p1c_final;
+#                           the window is the one with the lowest 2013-2016
+#                           log loss (choose_lu_n)
+#   p2_b1_form              beta with the form parameters re-tuned jointly
+#   p2_b1_noform            beta with form off (fast = "none"), the
+#                           pre-specified no-form candidate
+#   p2_b1_exp               the expected-lineup level (last game's 22): its
+#                           own beta on the chosen B1, everything else fixed
+TUNE_SEASONS_2 <- 2013:2016
+LU_N_GRID <- c(4, 8, 16)
+beta_tuning <- list(beta_lu = c(0.1, -0.1, 0.6))
+PHASE2_CONFIGS <- list(
+  p2_n4        = list(base = "p1c_final", seasons = TUNE_SEASONS_2,
+                      fixed = list(lineup = "named", lu_n = 4), tune = beta_tuning),
+  p2_n8        = list(base = "p1c_final", seasons = TUNE_SEASONS_2,
+                      fixed = list(lineup = "named", lu_n = 8), tune = beta_tuning),
+  p2_n16       = list(base = "p1c_final", seasons = TUNE_SEASONS_2,
+                      fixed = list(lineup = "named", lu_n = 16), tune = beta_tuning),
+  p2_b1_form   = list(base = "p1c_final", seasons = TUNE_SEASONS_2,
+                      fixed = list(lineup = "named", lu_n = NA, fast = "attdef"),
+                      tune = c(beta_tuning, fast_tuning)),
+  p2_b1_noform = list(base = "p1c_final", seasons = TUNE_SEASONS_2,
+                      fixed = list(lineup = "named", lu_n = NA, fast = "none"),
+                      tune = beta_tuning),
+  p2_b1_exp    = list(base = NA, seasons = TUNE_SEASONS_2,
+                      fixed = list(lineup = "expected"),
+                      tune = list(beta_lu_exp = c(0.05, -0.1, 0.6)))
+)
+TUNE_CONFIGS <- c(TUNE_CONFIGS, PHASE2_CONFIGS)
+
+# Phase 2 selection rule (phase1c-layer-a.md §11): a component is adopted
+# only if the round-block bootstrap of its per-game log-loss gain over the
+# 2013-2016 tuning window has a 90% lower bound above 0. Per-game log loss
+# comes from the fast walk-forward (analytic normal probability, the same
+# objective the parameters were tuned on). Blocks are rounds (round_key),
+# resampled with replacement, B = 5000, seed 2027; the bound is the 10%
+# quantile of the resampled mean gain (one-sided 90%).
+P2_STATE <- new.env()
+ADOPT_BOOT_B <- 5000
+ADOPT_BOOT_Q <- 0.10
+
+p2_rows <- function(prep, params, seasons = TUNE_SEASONS_2) {
+  b <- sr_fast_backtest(prep, params, seasons)
+  pr <- pmin(pmax(b$prob, 1e-9), 1 - 1e-9)
+  b %>% mutate(ll = -(result * log(pr) + (1 - result) * log(1 - pr)))
+}
+
+# Gain of `a` over `b` (positive = a better), per game, bootstrapped by round.
+boot_ll_gain <- function(a, b, B = ADOPT_BOOT_B, q = ADOPT_BOOT_Q, seed = 2027) {
+  d <- inner_join(a %>% select(game_id, round_key, ll_a = ll), b %>% select(game_id, ll_b = ll),
+                  by = "game_id") %>% mutate(g = ll_b - ll_a)
+  blk <- d %>% group_by(round_key) %>% summarise(g = sum(g), n = n(), .groups = "drop")
+  set.seed(seed)
+  bs <- replicate(B, { i <- sample.int(nrow(blk), replace = TRUE); sum(blk$g[i]) / sum(blk$n[i]) })
+  list(games = nrow(d), gain = mean(d$g), lo = unname(quantile(bs, q)), hi = unname(quantile(bs, 1 - q)),
+       gain_bits = sum(d$g) / log(2), adopt = unname(quantile(bs, q)) > 0)
+}
+
+# Typical-22 window: the lowest 2013-2016 log loss among p2_n4/8/16.
+choose_lu_n <- function() as.numeric(sub("^p2_n", "", best_tuned(paste0("p2_n", LU_N_GRID))))
+
+# Layer A candidates: p1c_final as tuned, or with form off.
+layer_a_params <- function(form) {
+  p <- tuned_params("p1c_final")
+  if (!form) p$fast <- "none"
+  p
+}
+
+# Rule F (form), decided separately with and without lineups:
+#   with lineups:    p2_b1_form over p2_b1_noform
+#   without lineups: p1c_final over p1c_final with fast = "none"
+# Form is kept only if the bootstrap rule adopts it.
+choose_form_2 <- function(prep) {
+  bl <- boot_ll_gain(p2_rows(prep, tuned_params("p2_b1_form")), p2_rows(prep, tuned_params("p2_b1_noform")))
+  ba <- boot_ll_gain(p2_rows(prep, layer_a_params(TRUE)), p2_rows(prep, layer_a_params(FALSE)))
+  list(b1_form = bl$adopt, a_form = ba$adopt, boot_b1 = bl, boot_a = ba,
+       b1_config = if (bl$adopt) "p2_b1_form" else "p2_b1_noform")
+}
+
+# Rule L (B1): the chosen B1 over the chosen Layer A (each with its own form
+# decision). Rule levels: the expected level (ii) is used only if its
+# 2013-2016 log loss is no worse than level (iii); level (iii) uses the B1
+# backbone with no lineup term only if it is no worse than Layer A,
+# otherwise Layer A itself.
+choose_b1 <- function(prep, fo = choose_form_2(prep)) {
+  b1 <- tuned_params(fo$b1_config)
+  a <- layer_a_params(fo$a_form)
+  rb <- p2_rows(prep, b1); ra <- p2_rows(prep, a)
+  bt <- boot_ll_gain(rb, ra)
+  none <- p2_rows(prep, modifyList(b1, list(lineup = "none")))
+  ll <- function(r) mean(r$ll)
+  ex <- if (file.exists(v2_data_dir("tuning", "shots_p2_b1_exp.json"))) p2_rows(prep, tuned_params("p2_b1_exp")) else NULL
+  lvl3 <- if (ll(none) <= ll(ra)) "b1_backbone" else "layer_a"
+  ll3 <- if (lvl3 == "b1_backbone") ll(none) else ll(ra)
+  list(adopt = bt$adopt, boot = bt, b1_config = fo$b1_config, a_form = fo$a_form,
+       ll = c(b1_named = ll(rb), b1_expected = if (is.null(ex)) NA else ll(ex),
+              b1_none = ll(none), layer_a = ll(ra)),
+       level3 = lvl3, level2 = !is.null(ex) && ll(ex) <= ll3)
+}
+
 tuned_loss <- function(cfg, what = "log_loss") {
   j <- jsonlite::read_json(v2_data_dir("tuning", paste0("shots_", cfg, ".json")))
   j[[what]]
@@ -385,6 +492,10 @@ choose_dist <- function() {
 resolve_config <- function(config) {
   cfg <- TUNE_CONFIGS[[config]]
   if (config %in% names(PHASE1C_CONFIGS)) cfg <- resolve_1c(config, cfg)
+  if (config %in% names(PHASE2_CONFIGS)) {
+    if (identical(cfg$fixed$lu_n, NA)) cfg$fixed$lu_n <- choose_lu_n()
+    if (identical(config, "p2_b1_exp")) cfg$base <- P2_STATE$b1_config %||% stop("run choose_form_2 first")
+  }
   if (identical(config, "p1b_totals")) cfg$base <- paste0("vpv_", choose_vpv())
   if (identical(config, "p1b_final")) {
     cfg$fixed$tail_mix <- choose_tail()
@@ -420,10 +531,11 @@ tune_shots <- function(config, prep, maxit = 200) {
   n_eval <- 0
   fobj <- switch(cfg$objective, log_loss = sr_fast_loss, score_rmse = sr_fast_rmse,
                  score_logdens = sr_fast_logdens, margin_mae = sr_fast_mae)
+  seasons <- cfg$seasons %||% TUNE_SEASONS
   obj <- function(x) {
     n_eval <<- n_eval + 1
     pars <- modifyList(cfg$fixed, as.list(setNames(lo + x * scale, nm)))
-    fobj(prep, pars, TUNE_SEASONS)
+    fobj(prep, pars, seasons)
   }
   t0 <- Sys.time()
   # Optional parallel gradient (TUNE_CORES > 1): the same bounded central
@@ -451,13 +563,13 @@ tune_shots <- function(config, prep, maxit = 200) {
        objective = cfg$objective, objective_value = fit$value,
        start_objective = obj((start - lo) / scale),
        # both objectives at the tuned parameters, 2000-2016
-       log_loss = sr_fast_loss(prep, pars, TUNE_SEASONS),
-       score_rmse = sr_fast_rmse(prep, pars, TUNE_SEASONS),
-       score_logdens = sr_fast_logdens(prep, pars, TUNE_SEASONS),
+       log_loss = sr_fast_loss(prep, pars, seasons),
+       score_rmse = sr_fast_rmse(prep, pars, seasons),
+       score_logdens = sr_fast_logdens(prep, pars, seasons),
        start_loss = if (cfg$objective == "log_loss") obj((start - lo) / scale) else NA,
        evals = n_eval, convergence = fit$convergence, message = fit$message,
        minutes = as.numeric(difftime(Sys.time(), t0, units = "mins")),
-       seasons = range(TUNE_SEASONS))
+       seasons = range(seasons))
 }
 
 tuned_params <- function(config) {
@@ -471,9 +583,15 @@ if (sys.nframe() == 0) {
   configs <- commandArgs(trailingOnly = TRUE)
   if (!length(configs)) configs <- names(TUNE_CONFIGS)
   m <- read_cache(v2_data_dir("matches.parquet"))
-  prep <- sr_prepare(m)
+  travel <- load_travel()
+  if (any(configs %in% names(PHASE2_CONFIGS))) {
+    source(here::here("scripts", "model_v2", "eval", "models", "lineups.R"))
+    travel <- add_lineups(travel)
+  }
+  prep <- sr_prepare(m, travel)
   dir.create(v2_data_dir("tuning"), showWarnings = FALSE)
   for (cfg in configs) {
+    if (cfg == "p2_b1_exp") P2_STATE$b1_config <- choose_form_2(prep)$b1_config
     res <- if (cfg %in% names(ALTERNATING_CONFIGS)) tune_alternating(cfg, prep) else tune_shots(cfg, prep)
     jsonlite::write_json(res, v2_data_dir("tuning", paste0("shots_", cfg, ".json")),
                          auto_unbox = TRUE, pretty = TRUE, digits = 8)
