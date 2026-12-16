@@ -36,7 +36,7 @@ Phase 1b backbone, `combined` the Phase 1 one, v1 = v1 Elo (preseason fix). Inte
 | experiment | candidate | criterion | adopted |
 |---|---|---|---|
 | 1 form | form_vpv | log loss 0.56819 vs p1b_final 0.56930 (needs < -0.0001) | TRUE |
-| 1 form vs VPV | keep vpv_state | form_vpv 0.56819 vs form 0.56859 | FALSE |
+| 1 form vs VPV | keep vpv_state | form_vpv 0.56819 vs form 0.56859 | TRUE |
 | 2 home advantage | hga_drift | log loss 0.56930 vs 0.56930 | FALSE |
 | 3 rest | rest_all | log loss 0.56885 vs 0.56930 | TRUE |
 | 4 totals profile | totals_month | score RMSE 24.3598 vs 24.3794 (needs < -0.01) | TRUE |

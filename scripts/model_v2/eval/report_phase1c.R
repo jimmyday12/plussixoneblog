@@ -83,7 +83,7 @@ write_results_1c <- function(path = here::here("docs", "model-v2", "phase1c-resu
                   if (!is.null(wc)) sprintf("score logdens %s vs fixed 1.095: %.5f",
                                             paste(names(wc$logdens), round(unlist(wc$logdens), 5), sep = ": ", collapse = ", "),
                                             wc$fixed_logdens) else NA),
-    adopted = c(fo$adopt, if (isTRUE(fo$adopt)) !fo$keep_vpv else NA, hg$adopt, re$adopt, tt$adopt, wc$adopt %||% NA))
+    adopted = c(fo$adopt, if (isTRUE(fo$adopt)) fo$keep_vpv else NA, hg$adopt, re$adopt, tt$adopt, wc$adopt %||% NA))
 
   # ── Bootstrap vs p1b_final and v1 ──
   boot_runs <- intersect(P1C_RUNS, names(runs))
