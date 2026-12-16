@@ -299,7 +299,7 @@ choose_width <- function(prep, base = "p1b_final") {
   ld <- vapply(WIDTH_WINDOWS, function(L) sr_fast_logdens(prep, modifyList(p, list(width_wf = L)),
                                                           TUNE_SEASONS), 0)
   fixed <- sr_fast_logdens(prep, tuned_params(sub("final$", "sims", base)), TUNE_SEASONS)
-  list(window = WIDTH_WINDOWS[which.min(ld)], logdens = setNames(ld, WIDTH_WINDOWS),
+  list(window = WIDTH_WINDOWS[which.min(ld)], logdens = as.list(setNames(ld, WIDTH_WINDOWS)),
        fixed_logdens = fixed, adopt = min(ld) < fixed)
 }
 
@@ -426,8 +426,22 @@ tune_shots <- function(config, prep, maxit = 200) {
     fobj(prep, pars, TUNE_SEASONS)
   }
   t0 <- Sys.time()
+  # Optional parallel gradient (TUNE_CORES > 1): the same bounded central
+  # differences as optim's own for L-BFGS-B (step 1e-3, shortened at a
+  # bound), so the path and the result are the same as the serial run.
+  cores <- as.integer(Sys.getenv("TUNE_CORES", "1"))
+  gr <- if (cores > 1) function(x) {
+    d <- unlist(parallel::mclapply(seq_along(x), function(i) {
+      e <- 1e-3
+      up <- x; up[i] <- min(x[i] + e, 1); e1 <- up[i] - x[i]
+      dn <- x; dn[i] <- max(x[i] - e, 0); e2 <- x[i] - dn[i]
+      (obj(up) - obj(dn)) / (e1 + e2)
+    }, mc.cores = cores))
+    n_eval <<- n_eval + 2 * length(x)
+    d
+  } else NULL
   # Optimise on [0, 1]-scaled parameters with bounds.
-  fit <- optim((start - lo) / scale, obj, method = "L-BFGS-B",
+  fit <- optim((start - lo) / scale, obj, gr = gr, method = "L-BFGS-B",
                lower = 0, upper = 1,
                control = list(maxit = maxit, factr = 1e9, ndeps = rep(1e-3, length(nm))))
   best <- setNames(lo + fit$par * scale, nm)

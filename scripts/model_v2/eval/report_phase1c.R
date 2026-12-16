@@ -66,19 +66,20 @@ write_results_1c <- function(path = here::here("docs", "model-v2", "phase1c-resu
   # ── Selection rules (all on 2000-2016) ──
   fo <- choose_form(); hg <- choose_hga(); re <- choose_rest(); tt <- choose_totals()
   wc <- if (file.exists(WIDTH_JSON)) width_choice() else NULL
+  tl <- function(...) tryCatch(tuned_loss(...), error = function(e) NA_real_)
   rules <- tibble(
     experiment = c("1 form", "1 form vs VPV", "2 home advantage", "3 rest", "4 totals profile", "5 width"),
     candidate = c(fo$config, if (isTRUE(fo$keep_vpv)) "keep vpv_state" else "form replaces vpv_state",
                   hg$config, re$config, tt$config,
                   if (!is.null(wc)) paste0("trailing ", wc$window, " seasons") else NA),
-    criterion = c(sprintf("log loss %.5f vs p1b_final %.5f (needs < -%g)", min(tuned_loss(fo$config), tuned_loss("form_vpv")),
-                          tuned_loss("p1b_final"), ADOPT_LL),
-                  sprintf("form_vpv %.5f vs %s %.5f", tuned_loss("form_vpv"),
-                          best_tuned(c("form", "form_margin")), tuned_loss(best_tuned(c("form", "form_margin")))),
-                  sprintf("log loss %.5f vs %.5f", tuned_loss(hg$config), tuned_loss("p1b_final")),
-                  sprintf("log loss %.5f vs %.5f", tuned_loss(re$config), tuned_loss("p1b_final")),
-                  sprintf("score RMSE %.4f vs %.4f (needs < -%g)", tuned_loss("totals_month", "score_rmse"),
-                          tuned_loss("p1b_final", "score_rmse"), ADOPT_RMSE),
+    criterion = c(sprintf("log loss %.5f vs p1b_final %.5f (needs < -%g)", min(tl(fo$config), tl("form_vpv"), na.rm = TRUE),
+                          tl("p1b_final"), ADOPT_LL),
+                  sprintf("form_vpv %.5f vs %s %.5f", tl("form_vpv"),
+                          best_tuned(c("form", "form_margin")), tl(best_tuned(c("form", "form_margin")))),
+                  sprintf("log loss %.5f vs %.5f", tl(hg$config), tl("p1b_final")),
+                  sprintf("log loss %.5f vs %.5f", tl(re$config), tl("p1b_final")),
+                  sprintf("score RMSE %.4f vs %.4f (needs < -%g)", tl("totals_month", "score_rmse"),
+                          tl("p1b_final", "score_rmse"), ADOPT_RMSE),
                   if (!is.null(wc)) sprintf("score logdens %s vs fixed 1.095: %.5f",
                                             paste(names(wc$logdens), round(unlist(wc$logdens), 5), sep = ": ", collapse = ", "),
                                             wc$fixed_logdens) else NA),
@@ -180,18 +181,18 @@ write_results_1c <- function(path = here::here("docs", "model-v2", "phase1c-resu
   rest_runs <- intersect(c("p1b_final", re$config, "p1c_final"), names(runs))
   held_bucket <- purrr::imap_dfr(runs[rest_runs], function(d, r) {
     tr <- team_rows(d %>% filter(season %in% HELD_OUT), sch)
-    group_mean_ci(tr %>% mutate(pred = 0), break_bucket(brk)) %>% mutate(run = r, .before = 1)
+    group_mean_ci(tr %>% mutate(pred = 0), break_bucket(brk)) %>% select(-mean_pred) %>% mutate(run = r, .before = 1)
   })
   held_hours <- purrr::imap_dfr(runs[rest_runs], function(d, r) {
     tr <- team_rows(d %>% filter(season %in% HELD_OUT), sch)
-    group_mean_ci(tr %>% mutate(pred = 0), hours_bucket(hours_rest)) %>% mutate(run = r, .before = 1)
+    group_mean_ci(tr %>% mutate(pred = 0), hours_bucket(hours_rest)) %>% select(-mean_pred) %>% mutate(run = r, .before = 1)
   })
   held_other <- purrr::imap_dfr(runs[rest_runs], function(d, r) {
     tr <- team_rows(d %>% filter(season %in% HELD_OUT), sch) %>% filter(!is.na(brk))
     bind_rows(group_mean_ci(tr %>% mutate(pred = 0), if_else(team_bye, "after a team bye", "no team bye")),
               group_mean_ci(tr %>% mutate(pred = 0), paste0("short breaks in last 3: ", n_short3)),
               group_mean_ci(tr %>% mutate(pred = 0), if_else(short_travel, "short after interstate", "not"))) %>%
-      mutate(run = r, .before = 1)
+      select(-mean_pred) %>% mutate(run = r, .before = 1)
   })
   hsch <- sch %>% select(game_id, team, brk)
   game_bucket <- base %>% select(game_id, home_team, away_team) %>%
