@@ -92,6 +92,7 @@ build_matches <- function(results = load_aflm_results(),
       round_label = coalesce(sq_roundname,
                              if_else(is_final, paste("Finals round", round_number),
                                      paste("Round", round_number))),
+      is_final_v1 = coalesce(round_type_v1 == "Finals", FALSE),
       goals_home_check = 6L * home_goals + home_behinds == home_points,
       margin = home_points - away_points,
       result = case_when(margin > 0 ~ 1, margin < 0 ~ 0, margin == 0 ~ 0.5)
@@ -118,7 +119,7 @@ build_matches <- function(results = load_aflm_results(),
            home_goals, home_behinds, home_points,
            away_goals, away_behinds, away_points, margin, result,
            home_venue_exp_v1, away_venue_exp_v1,
-           round_number_v1, squiggle_swapped, goals_home_check)
+           round_number_v1, is_final_v1, squiggle_swapped, goals_home_check)
 
   m
 }
