@@ -1,0 +1,29 @@
+{
+  "config": "adaptive_hga",
+  "fixed": {
+    "venue": "both"
+  },
+  "tuned": {
+    "k": 0.09965441,
+    "carry": 0.60382143,
+    "expansion": 4.70884585,
+    "mu_alpha": 0.001,
+    "var_scale": 0.84006986,
+    "k_final": 1.52845949,
+    "hga": 0.49236587,
+    "b_km": 0.34721655,
+    "b_tz": 0.53707576,
+    "b_rest": -0.09223129,
+    "v_exp": 0.87787072,
+    "conv_team_w": 0.65884748,
+    "conv_team_alpha": 0.02735118,
+    "hga_alpha": 0
+  },
+  "start_loss": 0.57333009,
+  "log_loss": 0.56977461,
+  "evals": 1364,
+  "convergence": 0,
+  "message": "CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH",
+  "minutes": 16.96739858,
+  "seasons": [2000, 2016]
+}

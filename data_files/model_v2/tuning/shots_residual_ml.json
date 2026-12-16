@@ -1,22 +1,23 @@
 {
+  "backbone": "combined",
   "xgboost": {
     "best": {
-      "mtry": 2,
-      "trees": 774,
-      "min_n": 26,
-      "tree_depth": 2,
-      "learn_rate": 0.00417532,
-      "sample_size": 0.68965517
+      "mtry": 20,
+      "trees": 282,
+      "min_n": 29,
+      "tree_depth": 4,
+      "learn_rate": 0.00259294,
+      "sample_size": 0.87931034
     },
-    "cv_mae": 28.94026575,
-    "backbone_cv_mae": 29.03789722
+    "cv_mae": 28.88938502,
+    "backbone_cv_mae": 28.93273601
   },
   "glmnet": {
     "best": {
-      "penalty": 0.45203537,
-      "mixture": 0.27931034
+      "penalty": 1,
+      "mixture": 0.67241379
     },
-    "cv_mae": 28.85901375,
-    "backbone_cv_mae": 29.03789722
+    "cv_mae": 28.87908812,
+    "backbone_cv_mae": 28.93273601
   }
 }

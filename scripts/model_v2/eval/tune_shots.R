@@ -4,7 +4,7 @@
 # 2000-2016 only. 2017-2026 are never looked at here.
 #
 # Run: Rscript scripts/model_v2/eval/tune_shots.R <config> [<config> ...]
-# Configs: main, venue_v1, venue_both, points, no_conv, team_conv, combined, final
+# Configs: main, venue_v1, venue_both, points, no_conv, team_conv, combined, adaptive_hga
 # Writes data_files/model_v2/tuning/shots_<config>.json with the tuned
 # parameters, the 2000-2016 log loss and the optimiser's report.
 #
@@ -47,7 +47,8 @@ TUNE_CONFIGS <- list(
                                   conv_team_alpha = c(0.03, 0.002, 0.1)))),
   # combined + an adaptive (drifting) home advantage, added after the
   # combined run showed a constant home term over-rates home teams from 2012.
-  final      = list(fixed = list(venue = "both"),
+  # Tuning sets hga_alpha to 0: it doesn't help on 2000-2016.
+  adaptive_hga = list(fixed = list(venue = "both"),
                     tune = c(shot_tuning, travel_tuning,
                              list(v_exp = c(0.87, 0, 4), conv_team_w = c(0.65, 0, 1),
                                   conv_team_alpha = c(0.028, 0.002, 0.1),

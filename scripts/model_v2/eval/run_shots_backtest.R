@@ -12,13 +12,12 @@
 #   points        ratings on points instead of scoring shots
 #   no_conv       no conversion layer: shots only, fixed league conversion
 #   team_conv     team-level conversion (shrunk) instead of the league mean
-#   combined      venue (a)+(b) and team-level conversion
-#   final         combined + adaptive home advantage (the recommended backbone)
+#   combined      venue (a)+(b) and team-level conversion  (the recommended backbone)
 #   temperature   main + a logit temperature fitted on 2000-2016
 #   ml_tune       tune the residual layer's hyper-parameters (2000-2016)
 #   xgboost       backbone + xgboost residual layer (tidymodels)
 #   glmnet        backbone + glmnet residual layer (tidymodels)
-#                 (backbone: ML_BACKBONE, default "final")
+#                 (backbone: ML_BACKBONE, default "combined")
 # Writes per-game backtests to data_files/model_v2/backtests/shots_<run>.parquet
 # (no samples; PIT/coverage per game in shots_<run>_dist.parquet) and the
 # generated tables to docs/model-v2/phase1-shots-results.md.
@@ -33,7 +32,7 @@ RECENT   <- 2021:2026
 ALL      <- 2012:2026
 
 # Backbone the residual ML layer sits on: chosen by 2000-2016 tuning loss.
-ML_BACKBONE <- Sys.getenv("ML_BACKBONE", "final")
+ML_BACKBONE <- Sys.getenv("ML_BACKBONE", "combined")
 
 RUNS <- list(
   main        = list(config = "main", seasons = 2000:2026, label = "Shots ratings"),
@@ -42,8 +41,7 @@ RUNS <- list(
   points      = list(config = "points", seasons = ALL, label = "Points ratings"),
   no_conv     = list(config = "no_conv", seasons = ALL, label = "Shots only, fixed conversion"),
   team_conv   = list(config = "team_conv", seasons = ALL, label = "Shots, team conversion"),
-  combined    = list(config = "combined", seasons = 2000:2026, label = "Shots, venue (a)+(b), team conversion"),
-  final       = list(config = "final", seasons = 2000:2026, label = "Shots, venue (a)+(b), team conv, adaptive HGA")
+  combined    = list(config = "combined", seasons = 2000:2026, label = "Shots, venue (a)+(b), team conversion")
 )
 
 backtest_path <- function(run, suffix = "") {
@@ -198,7 +196,7 @@ write_results <- function(path = here::here("docs", "model-v2", "phase1-shots-re
     filter(model == "v1 Elo (preseason fix)")
   all <- bind_rows(c(runs, list(v1 = v1)))
   main <- runs$main
-  final <- runs$final %||% runs$combined %||% main   # the recommended backbone
+  final <- runs$combined %||% main   # the recommended backbone
 
   views <- views_table(all)
 
@@ -209,6 +207,11 @@ write_results <- function(path = here::here("docs", "model-v2", "phase1-shots-re
   boot_main_vs <- bind_rows(lapply(setdiff(names(runs), "main"), function(r) {
     bind_rows(bootstrap_vs(runs[[r]], main, HELD_OUT), bootstrap_vs(runs[[r]], main, RECENT)) %>%
       mutate(model = paste(runs[[r]]$model[1], "- main"), .before = 1)
+  }))
+
+  boot_ml <- bind_rows(lapply(intersect(c("xgboost", "glmnet"), names(runs)), function(r) {
+    bind_rows(bootstrap_vs(runs[[r]], final, HELD_OUT), bootstrap_vs(runs[[r]], final, RECENT)) %>%
+      mutate(model = paste(r, "residual layer - its backbone"), .before = 1)
   }))
 
   by_season <- all %>% filter(season %in% ALL, model %in% c(main$model[1], final$model[1], v1$model[1])) %>%
@@ -277,7 +280,7 @@ write_results <- function(path = here::here("docs", "model-v2", "phase1-shots-re
               actual_score_cor = cor(home_points - pred_home_score, away_points - pred_away_score),
               sim_draw_rate = mean(sim_draw), actual_draw_rate = mean(result == 0.5),
               .groups = "drop")
-  sva <- bind_rows(lapply(runs[intersect(names(runs), c("main", "combined", "final", "points", "no_conv"))], sim_vs_actual))
+  sva <- bind_rows(lapply(runs[intersect(names(runs), c("main", "combined", "points", "no_conv"))], sim_vs_actual))
 
   cfgs <- unique(purrr::map_chr(RUNS, "config"))
   cfgs <- cfgs[file.exists(v2_data_dir("tuning", paste0("shots_", cfgs, ".json")))]
@@ -304,6 +307,8 @@ write_results <- function(path = here::here("docs", "model-v2", "phase1-shots-re
     fmt_table(boot, 3), "",
     "## Ablations vs the main model (bootstrap, 90% intervals)", "",
     fmt_table(boot_main_vs, 3), "",
+    "## Residual ML layer vs its backbone (bootstrap, 90% intervals)", "",
+    fmt_table(boot_ml, 3), "",
     "## By season: main and combined vs v1, with Squiggle reference lines", "",
     fmt_table(by_season, 2), "",
     "## Squiggle reference totals, 2017-2026", "", fmt_table(ref_tot, 2), "",
