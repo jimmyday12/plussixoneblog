@@ -108,8 +108,11 @@ write_results_1c <- function(path = here::here("docs", "model-v2", "phase1c-resu
     ho <- s(HELD_OUT); re_ <- s(RECENT); tu <- s(TUNE_SEASONS)
     b <- if (r == "p1b_final") NULL else bootstrap_vs(runs[[r]], base, HELD_OUT)
     br <- if (r == "p1b_final") NULL else bootstrap_vs(runs[[r]], base, RECENT)
+    ov <- rl[[r]]$overrides
+    ov <- if (is.function(ov)) tryCatch(ov(), error = function(e) NULL) else ov
     tibble(run = r, objective = j$objective %||% "log_loss",
-           tune_log_loss = tu$log_loss, tune_score_rmse = tu$score_rmse,
+           overrides = if (length(ov)) paste(names(ov), unlist(ov), sep = "=", collapse = ", ") else "",
+           tune_log_loss = sprintf("%.5f", tu$log_loss), tune_score_rmse = sprintf("%.3f", tu$score_rmse),
            held_bits = ho$bits, held_mae = ho$mae, held_score_rmse = ho$score_rmse,
            recent_bits = re_$bits, recent_mae = re_$mae,
            d_bits_held = b$d_bits %||% NA, bits_lo = b$bits_lo %||% NA, bits_hi = b$bits_hi %||% NA,
