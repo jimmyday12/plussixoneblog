@@ -1,0 +1,23 @@
+{
+  "config": "venue_v1",
+  "fixed": {
+    "venue": "v1"
+  },
+  "tuned": {
+    "k": 0.0971049,
+    "carry": 0.65293952,
+    "expansion": 4.94425001,
+    "mu_alpha": 0.00189707,
+    "var_scale": 0.83595838,
+    "k_final": 1.4154157,
+    "hga": 0.61202884,
+    "v_exp": 1.2526221
+  },
+  "start_loss": 0.57409529,
+  "log_loss": 0.57227154,
+  "evals": 477,
+  "convergence": 0,
+  "message": "CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH",
+  "minutes": 6.11756134,
+  "seasons": [2000, 2016]
+}

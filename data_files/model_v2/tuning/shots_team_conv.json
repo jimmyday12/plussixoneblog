@@ -1,0 +1,27 @@
+{
+  "config": "team_conv",
+  "fixed": {
+    "venue": "travel"
+  },
+  "tuned": {
+    "k": 0.09816148,
+    "carry": 0.59292099,
+    "expansion": 5.60668011,
+    "mu_alpha": 0.00135214,
+    "var_scale": 0.7,
+    "k_final": 1.55357139,
+    "hga": 1.05898655,
+    "b_km": 1.39118979,
+    "b_tz": -0.31794154,
+    "b_rest": -0.08480482,
+    "conv_team_w": 0.64159247,
+    "conv_team_alpha": 0.02834773
+  },
+  "start_loss": 0.58046109,
+  "log_loss": 0.57139191,
+  "evals": 1126,
+  "convergence": 0,
+  "message": "CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH",
+  "minutes": 15.15734593,
+  "seasons": [2000, 2016]
+}

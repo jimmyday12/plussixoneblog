@@ -166,3 +166,30 @@ test_that("ablation switches run and give sensible outputs", {
     expect_true(all(out$pred_home_score > 30 & out$pred_home_score < 160))
   }
 })
+
+test_that("residual ML layer trains only on earlier seasons", {
+  source(here::here("scripts", "model_v2", "eval", "models", "residual_ml.R"))
+  m <- TD$m
+  hp <- list(penalty = 0.5, mixture = 0.5)
+  run <- function(d) {
+    mod <- residual_ml_model(SMALL, engine = "glmnet", hyper = hp, train_from = 2008,
+                             travel = TD$travel)
+    walk_forward(mod, d, seasons = 2011, mode = "round", verbose = FALSE) %>%
+      filter(round_number <= 3)
+  }
+  a <- run(m)
+  # Scramble every 2011 result after round 3: nothing up to round 3 moves.
+  later <- m$season == 2011 & m$round_number > 3
+  m2 <- m
+  m2$home_goals[later] <- 30L
+  m2$home_points[later] <- 6L * 30L + m2$home_behinds[later]
+  m2$margin[later] <- m2$home_points[later] - m2$away_points[later]
+  m2$result[later] <- 1
+  b <- run(m2)
+  expect_equal(a$prob_home, b$prob_home)
+  expect_equal(a$ml_adjust, b$ml_adjust)
+  expect_true(all(is.finite(a$ml_adjust)))
+  # the adjusted median margin is the backbone's median plus the adjustment
+  sm <- vapply(a$score_samples, function(s) median(s[, 1] - s[, 2]), numeric(1))
+  expect_equal(a$pred_margin, sm, tolerance = 1e-8)
+})

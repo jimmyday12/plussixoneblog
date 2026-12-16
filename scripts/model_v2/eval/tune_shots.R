@@ -4,7 +4,7 @@
 # 2000-2016 only. 2017-2026 are never looked at here.
 #
 # Run: Rscript scripts/model_v2/eval/tune_shots.R <config> [<config> ...]
-# Configs: main, venue_v1, venue_both, points, no_conv, team_conv
+# Configs: main, venue_v1, venue_both, points, no_conv, team_conv, combined
 # Writes data_files/model_v2/tuning/shots_<config>.json with the tuned
 # parameters, the 2000-2016 log loss and the optimiser's report.
 #
@@ -39,10 +39,16 @@ TUNE_CONFIGS <- list(
                     tune = c(shot_tuning, travel_tuning,
                              list(conv_team_w = c(0.3, 0, 1),
                                   conv_team_alpha = c(0.02, 0.002, 0.1)))),
+  # venue (a)+(b) with team-level conversion: added after the single-change
+  # configs, still tuned on 2000-2016 only.
+  combined   = list(fixed = list(venue = "both"),
+                    tune = c(shot_tuning, travel_tuning,
+                             list(v_exp = c(0.8, 0, 4), conv_team_w = c(0.5, 0, 1),
+                                  conv_team_alpha = c(0.03, 0.002, 0.1)))),
   points     = list(fixed = list(venue = "travel", unit = "points"),
                     tune = list(k = c(0.10, 0.02, 0.30), carry = c(0.70, 0.30, 1.00),
                                 expansion = c(10, 0, 30), mu_alpha = c(0.01, 0.001, 0.05),
-                                var_scale = c(1, 0.7, 1.6), k_final = c(1, 0, 2.5),
+                                var_scale = c(0.8, 0.4, 1.6), k_final = c(1, 0, 2.5),
                                 hga = c(5, -8, 18), b_km = c(0, -8, 8),
                                 b_tz = c(0, -8, 8), b_rest = c(0, -2, 2)))
 )

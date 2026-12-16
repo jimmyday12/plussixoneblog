@@ -1,0 +1,26 @@
+{
+  "config": "venue_both",
+  "fixed": {
+    "venue": "both"
+  },
+  "tuned": {
+    "k": 0.09855221,
+    "carry": 0.65818305,
+    "expansion": 5.22178731,
+    "mu_alpha": 0.001,
+    "var_scale": 0.84291946,
+    "k_final": 1.4480978,
+    "hga": 0.49664523,
+    "b_km": 0.34489503,
+    "b_tz": 0.53714331,
+    "b_rest": -0.08687392,
+    "v_exp": 0.87273813
+  },
+  "start_loss": 0.57519085,
+  "log_loss": 0.57053624,
+  "evals": 944,
+  "convergence": 0,
+  "message": "CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH",
+  "minutes": 13.21903334,
+  "seasons": [2000, 2016]
+}

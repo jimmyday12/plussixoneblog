@@ -1,0 +1,22 @@
+{
+  "xgboost": {
+    "best": {
+      "mtry": 2,
+      "trees": 774,
+      "min_n": 26,
+      "tree_depth": 2,
+      "learn_rate": 0.00417532,
+      "sample_size": 0.68965517
+    },
+    "cv_mae": 28.94026575,
+    "backbone_cv_mae": 29.03789722
+  },
+  "glmnet": {
+    "best": {
+      "penalty": 0.45203537,
+      "mixture": 0.27931034
+    },
+    "cv_mae": 28.85901375,
+    "backbone_cv_mae": 29.03789722
+  }
+}
