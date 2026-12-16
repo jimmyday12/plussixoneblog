@@ -55,6 +55,7 @@ test_that("score_games and summarise_scores compute MAE, bits and tips", {
   expect_equal(s$tips, 2)           # wrong on game 2, draw counts
   expect_equal(s$mae, mean(c(10, 10, 0)))
   expect_equal(s$bits, sum(squiggle_bits(preds$prob_home, preds$result)))
+  expect_equal(s$bits_per_game, s$bits / 3)
 })
 
 test_that("calibration table bins the favourite's probability", {
