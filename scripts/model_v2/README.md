@@ -70,6 +70,30 @@ shots joined by a Gaussian copula, binomial goals. Write-up:
   `data_files/model_v2/backtests/shots_<run>.parquet` (+ `_dist` with PIT
   and coverage), bootstrap vs v1, and the results file.
 
+## Phase 1b: venue values, totals, distribution width
+
+Write-up: `docs/model-v2/phase1b-venue-values.md`; generated tables:
+`docs/model-v2/phase1b-results.md`. Everything is a switch in
+`shots_ratings.R` that is off by default, so Phase 1 reproduces exactly
+(a test checks the stored combined backtest).
+
+- Venue Performance Values: `vpv = "venue" | "state" | "venue_state"`
+  (`"team"` is a diagnostic), with `vpv_w`, `vpv_n0` (shrinkage) and
+  `vpv_decay` (per season). Learned in the same pass from the base
+  shot-margin residual; 0 for a team with no games at a venue.
+- Totals: `mu_reset` (start-of-season move of `mu` toward last season's
+  mean), tuned with `mu_alpha` and `conv_alpha` on walk-forward score RMSE
+  (`sr_fast_rmse()`, objective `score_rmse` in `tune_shots.R`).
+- Distribution: `tail_mix = "gamma" | "invgamma" | "t_copula"`,
+  `tail_shape`. `sr_fast_logdens()` (objective `score_logdens`) scores the
+  whole (home, away) distribution, which log loss mostly can't see.
+- `tune_shots.R`: configs can build on another config (`base`) and use any
+  of the objectives `log_loss`, `score_rmse`, `score_logdens`,
+  `margin_mae`. The final chain is `p1b_totals -> p1b_final -> p1b_sims`.
+- `run_shots_backtest.R`: runs in `RUNS_1B`, `ml_tune_1b`, `xgboost_1b`,
+  `glmnet_1b`, and `report_1b` (`report_phase1b.R`). Backtests also store
+  CRPS, kernel log scores, total-score coverage and PIT.
+
 ## Tests
 
 `Rscript tests/model_v2/run_tests.R`

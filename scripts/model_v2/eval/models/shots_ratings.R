@@ -52,8 +52,9 @@
 # signed from that team's side):
 #   u = S / (N + vpv_n0)        S, N: sums of residuals and games there,
 #                               both x vpv_decay at each season rollover
-# "venue_state" shrinks a venue value toward the team's state value instead
-# of 0: u_v = (S_v + n0 u_s) / (N_v + n0), u_s = S_s / (N_s + n0). The term
+# "team" (a diagnostic) pools every venue into one value per team: a shrunk
+# residual "form" term with no venue in it. "venue_state" shrinks a venue
+# value toward the team's state value instead of 0: u_v = (S_v + n0 u_s) / (N_v + n0), u_s = S_s / (N_s + n0). The term
 # added to V is vpv_w x (u_home - u_away). A team with no games at a venue
 # (a new venue, a new team) has u = 0. Ratings update on the full residual,
 # VPVs on the base residual, so the VPV estimates the effect itself.
@@ -102,7 +103,7 @@ SR_PARAMS <- list(
   form_alpha    = 0.3,       # EW rate of the per-team residual "form" (ML layer only)
   record        = FALSE,     # keep a per-game log of pre-game features
   # Phase 1b (defaults reproduce Phase 1)
-  vpv           = "none",    # "none", "venue", "state" or "venue_state"
+  vpv           = "none",    # "none", "venue", "state", "venue_state" or "team"
   vpv_w         = 0,         # weight of (u_home - u_away) in V
   vpv_n0        = 8,         # shrinkage, pseudo-games at a value of 0
   vpv_decay     = 0.8,       # S and N multiplied by this at each season rollover
@@ -242,6 +243,7 @@ sr_vpv_value <- function(st, p, t, vi, si) {
   n0 <- p$vpv_n0
   out <- numeric(length(t))
   if (p$vpv == "none") return(out)
+  if (p$vpv == "team") { si <- rep(1L, length(t)); p$vpv <- "state" }
   okv <- vi > 0; oks <- si > 0
   us <- numeric(length(t))
   if (any(oks)) {
@@ -323,10 +325,10 @@ sr_process <- function(st, f, idx, p, team_names) {
     if (!pts && is.na(conv)) conv <- (f$hg[i] + f$ag[i]) / (yh + ya)
     vv <- 0
     if (use_vpv) {
-      vi <- f$vi[i]; si <- f$si[i]
+      vi <- f$vi[i]; si <- if (vmode == "team") 1L else f$si[i]
       us_h <- if (si > 0) Ss[h, si] / (Ns[h, si] + n0) else 0
       us_a <- if (si > 0) Ss[a, si] / (Ns[a, si] + n0) else 0
-      if (vmode == "state") { uh <- us_h; ua <- us_a }
+      if (vmode %in% c("state", "team")) { uh <- us_h; ua <- us_a }
       else if (vi > 0) {
         ph <- if (vmode == "venue_state") n0 * us_h else 0
         pa <- if (vmode == "venue_state") n0 * us_a else 0

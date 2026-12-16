@@ -5,8 +5,19 @@
 #
 # Run: Rscript scripts/model_v2/eval/tune_shots.R <config> [<config> ...]
 # Configs: main, venue_v1, venue_both, points, no_conv, team_conv, combined, adaptive_hga
+# Phase 1b: vpv_venue, vpv_state, vpv_venue_state, totals, tails_gamma,
+#   tails_invgamma, dist_normal, dist_gamma, dist_invgamma, vpv_mae, vpv_team,
+#   then (in order) p1b_totals -> p1b_final -> p1b_sims
+#   (see PHASE1B_CONFIGS below)
 # Writes data_files/model_v2/tuning/shots_<config>.json with the tuned
-# parameters, the 2000-2016 log loss and the optimiser's report.
+# parameters, the 2000-2016 objective and the optimiser's report.
+#
+# A config can start from another config's tuned parameters (`base`): those
+# are fixed unless re-listed in `tune`, and they are the starting values of
+# any parameter that is re-tuned. `objective` is "log_loss" (default) or
+# "score_rmse" (walk-forward RMSE of each team's predicted score, points:
+# the harness's score_rmse), which is what the totals parameters are tuned
+# on.
 #
 # Uses the analytic (normal) probability from sr_fast_backtest(), which has
 # the same mean and variance as the simulator; the harness runs then use the
@@ -61,18 +72,147 @@ TUNE_CONFIGS <- list(
                                 b_tz = c(0, -8, 8), b_rest = c(0, -2, 2)))
 )
 
-tune_shots <- function(config, prep, maxit = 200) {
+# ── Phase 1b configs (venue values, totals, tails) ──────────────────────────
+# All tuned on 2000-2016 only, with nothing from 2017-2026 used for tuning
+# or for choosing between configs.
+vpv_tuning <- list(vpv_w = c(0.15, 0, 1), vpv_n0 = c(10, 0.5, 60),
+                   vpv_decay = c(0.8, 0.3, 1))
+combined_tune <- TUNE_CONFIGS$combined$tune
+totals_tuning <- list(mu_alpha = c(0.0014, 0.0002, 0.05), mu_reset = c(0.3, 0, 1),
+                      conv_alpha = c(0.005, 0.0005, 0.05))
+tails_tuning <- function(start_shape) list(var_scale = c(1, 0.6, 1.6),
+                                          tail_shape = c(start_shape, 1.2, 60))
+
+PHASE1B_CONFIGS <- list(
+  # 1. Venue Performance Values on top of combined: every log-loss
+  #    parameter re-tuned jointly with the VPV's weight, shrinkage and decay.
+  vpv_venue       = list(base = "combined", fixed = list(vpv = "venue"),
+                         tune = c(combined_tune, vpv_tuning)),
+  vpv_state       = list(base = "combined", fixed = list(vpv = "state"),
+                         tune = c(combined_tune, vpv_tuning)),
+  vpv_venue_state = list(base = "combined", fixed = list(vpv = "venue_state"),
+                         tune = c(combined_tune, vpv_tuning)),
+  # Diagnostic, added after vpv_state came out best with fast decay and
+  # almost no shrinkage: one value per team for every venue (pure residual
+  # "form", no venue in it), to see how much of the VPV gain is venue-specific.
+  # Not a candidate for the final config.
+  vpv_team        = list(base = "combined", fixed = list(vpv = "team"),
+                         tune = c(combined_tune, vpv_tuning)),
+  # 1b. Sensitivity, added after the log-loss tunings above set vpv_w to ~0
+  #     (before any VPV run was scored on 2017-2026): per-venue VPVs (the
+  #     MoS form) with only their own three parameters tuned on 2000-2016
+  #     walk-forward margin MAE, everything else as combined.
+  vpv_mae         = list(base = "combined", objective = "margin_mae",
+                         fixed = list(vpv = "venue"),
+                         tune = list(vpv_w = c(0.2, 0, 1), vpv_n0 = c(12, 0.5, 60),
+                                     vpv_decay = c(0.8, 0.3, 1))),
+  # 2. Totals on combined: only the scoring-level parameters, on score RMSE.
+  totals          = list(base = "combined", objective = "score_rmse",
+                         tune = totals_tuning),
+  # 3. Fat-tailed margins on combined: var_scale and the mixture shape only.
+  tails_gamma     = list(base = "combined", fixed = list(tail_mix = "gamma"),
+                         tune = tails_tuning(4)),
+  tails_invgamma  = list(base = "combined", fixed = list(tail_mix = "invgamma"),
+                         tune = tails_tuning(6)),
+  # 3b. The same, tuned on the log density of the actual score pair instead
+  #     (the whole distribution, not just P(win)); var_scale alone is the
+  #     no-mixture reference. These pick the distribution for the sims.
+  dist_normal     = list(base = "combined", objective = "score_logdens",
+                         tune = list(var_scale = c(1, 0.6, 1.6))),
+  dist_gamma      = list(base = "combined", objective = "score_logdens",
+                         fixed = list(tail_mix = "gamma"), tune = tails_tuning(4)),
+  dist_invgamma   = list(base = "combined", objective = "score_logdens",
+                         fixed = list(tail_mix = "invgamma"), tune = tails_tuning(6)),
+  # Final, in order: the best VPV grouping (chosen on 2000-2016 log loss
+  # among vpv_venue / vpv_state / vpv_venue_state), then its totals on score
+  # RMSE, then every log-loss parameter re-tuned with the totals fixed and
+  # the tail mixture chosen in step 3 (also on 2000-2016 log loss).
+  # p1b_totals' base is filled in by choose_vpv().
+  p1b_totals      = list(base = NA, objective = "score_rmse",
+                         tune = totals_tuning),
+  p1b_final       = list(base = "p1b_totals", fixed = list(tail_mix = NA),
+                         tune = c(combined_tune[setdiff(names(combined_tune), "mu_alpha")],
+                                  vpv_tuning, list(tail_shape = c(6, 1.2, 60)))),
+  # The simulation distribution for Phase 3: p1b_final's means, with the
+  # width (and the tail mixture, if step 3b adopts one) tuned on the score
+  # log density over 2000-2016.
+  p1b_sims        = list(base = "p1b_final", objective = "score_logdens",
+                         fixed = list(tail_mix = NA),
+                         tune = list(var_scale = c(1.09, 0.6, 1.6), tail_shape = c(35, 1.2, 60)))
+)
+TUNE_CONFIGS <- c(TUNE_CONFIGS, PHASE1B_CONFIGS)
+
+# The choices made on 2000-2016 tuning loss (never on test seasons).
+best_tuned <- function(configs) {
+  l <- vapply(configs, function(cfg) {
+    path <- v2_data_dir("tuning", paste0("shots_", cfg, ".json"))
+    if (!file.exists(path)) return(NA_real_)
+    jsonlite::read_json(path)$objective_value %||% jsonlite::read_json(path)$log_loss
+  }, 0)
+  if (all(is.na(l))) stop("tune ", paste(configs, collapse = ", "), " first")
+  names(which.min(l))
+}
+choose_vpv <- function() sub("^vpv_", "", best_tuned(c("vpv_venue", "vpv_state", "vpv_venue_state")))
+choose_tail <- function() {
+  tl <- best_tuned(c("tails_gamma", "tails_invgamma"))
+  # a mixture is only adopted if it beats combined's tuning loss
+  if (jsonlite::read_json(v2_data_dir("tuning", paste0("shots_", tl, ".json")))$log_loss >=
+      jsonlite::read_json(v2_data_dir("tuning", "shots_combined.json"))$log_loss) return("none")
+  sub("^tails_", "", tl)
+}
+
+# Step 3b: a mixture is adopted for the sims only if it beats the plain
+# (width-tuned) distribution's 2000-2016 score log density by more than
+# 0.001 nats a game (~3 nats over the window). Set before the 3b harness
+# runs were looked at; the fast-path tunings were already known (gain
+# ~0.0001).
+choose_dist <- function() {
+  ld <- function(cfg) jsonlite::read_json(v2_data_dir("tuning", paste0("shots_", cfg, ".json")))$objective_value
+  mix <- best_tuned(c("dist_gamma", "dist_invgamma"))
+  if (ld("dist_normal") - ld(mix) > 0.001) sub("^dist_", "", mix) else "none"
+}
+
+resolve_config <- function(config) {
   cfg <- TUNE_CONFIGS[[config]]
+  if (identical(config, "p1b_totals")) cfg$base <- paste0("vpv_", choose_vpv())
+  if (identical(config, "p1b_final")) {
+    cfg$fixed$tail_mix <- choose_tail()
+    if (cfg$fixed$tail_mix == "none") cfg$tune$tail_shape <- NULL
+    else {
+      # start the shape from the step-3 tuning of that mixture
+      tp <- tuned_params(paste0("tails_", cfg$fixed$tail_mix))
+      cfg$tune$tail_shape[1] <- tp$tail_shape
+    }
+  }
+  if (identical(config, "p1b_sims")) {
+    cfg$fixed$tail_mix <- choose_dist()
+    if (cfg$fixed$tail_mix == "none") cfg$tune$tail_shape <- NULL
+  }
+  base <- if (!is.null(cfg$base)) tuned_params(cfg$base) else list()
+  cfg$fixed <- modifyList(base, cfg$fixed %||% list())
+  # start re-tuned parameters from the base's values, inside the bounds
+  for (nm in intersect(names(cfg$tune), names(base))) {
+    b <- cfg$tune[[nm]]
+    cfg$tune[[nm]][1] <- min(max(base[[nm]], b[2]), b[3])
+  }
+  cfg$objective <- cfg$objective %||% "log_loss"
+  cfg
+}
+
+tune_shots <- function(config, prep, maxit = 200) {
+  cfg <- resolve_config(config)
   nm <- names(cfg$tune)
   start <- vapply(cfg$tune, `[`, 0, 1)
   lo <- vapply(cfg$tune, `[`, 0, 2)
   hi <- vapply(cfg$tune, `[`, 0, 3)
   scale <- pmax(hi - lo, 1e-3)
   n_eval <- 0
+  fobj <- switch(cfg$objective, log_loss = sr_fast_loss, score_rmse = sr_fast_rmse,
+                 score_logdens = sr_fast_logdens, margin_mae = sr_fast_mae)
   obj <- function(x) {
     n_eval <<- n_eval + 1
-    pars <- c(cfg$fixed, as.list(setNames(lo + x * scale, nm)))
-    sr_fast_loss(prep, pars, TUNE_SEASONS)
+    pars <- modifyList(cfg$fixed, as.list(setNames(lo + x * scale, nm)))
+    fobj(prep, pars, TUNE_SEASONS)
   }
   t0 <- Sys.time()
   # Optimise on [0, 1]-scaled parameters with bounds.
@@ -80,8 +220,16 @@ tune_shots <- function(config, prep, maxit = 200) {
                lower = 0, upper = 1,
                control = list(maxit = maxit, factr = 1e9, ndeps = rep(1e-3, length(nm))))
   best <- setNames(lo + fit$par * scale, nm)
-  list(config = config, fixed = cfg$fixed, tuned = as.list(best),
-       start_loss = obj((start - lo) / scale), log_loss = fit$value,
+  fixed <- cfg$fixed[setdiff(names(cfg$fixed), nm)]
+  pars <- modifyList(cfg$fixed, as.list(best))
+  list(config = config, base = cfg$base, fixed = fixed, tuned = as.list(best),
+       objective = cfg$objective, objective_value = fit$value,
+       start_objective = obj((start - lo) / scale),
+       # both objectives at the tuned parameters, 2000-2016
+       log_loss = sr_fast_loss(prep, pars, TUNE_SEASONS),
+       score_rmse = sr_fast_rmse(prep, pars, TUNE_SEASONS),
+       score_logdens = sr_fast_logdens(prep, pars, TUNE_SEASONS),
+       start_loss = if (cfg$objective == "log_loss") obj((start - lo) / scale) else NA,
        evals = n_eval, convergence = fit$convergence, message = fit$message,
        minutes = as.numeric(difftime(Sys.time(), t0, units = "mins")),
        seasons = range(TUNE_SEASONS))
@@ -91,7 +239,7 @@ tuned_params <- function(config) {
   path <- v2_data_dir("tuning", paste0("shots_", config, ".json"))
   if (!file.exists(path)) stop("no tuned parameters for ", config, ": run tune_shots.R")
   t <- jsonlite::read_json(path, simplifyVector = TRUE)
-  c(t$fixed, t$tuned)
+  modifyList(t$fixed, t$tuned)
 }
 
 if (sys.nframe() == 0) {
@@ -104,7 +252,8 @@ if (sys.nframe() == 0) {
     res <- tune_shots(cfg, prep)
     jsonlite::write_json(res, v2_data_dir("tuning", paste0("shots_", cfg, ".json")),
                          auto_unbox = TRUE, pretty = TRUE, digits = 8)
-    cat(cfg, ": log loss", round(res$start_loss, 5), "->", round(res$log_loss, 5),
+    cat(cfg, ":", res$objective, round(res$start_objective %||% res$start_loss, 5), "->",
+        round(res$objective_value %||% res$log_loss, 5),
         "in", res$evals, "evals,", round(res$minutes, 1), "min\n")
     print(unlist(res$tuned), digits = 4)
   }

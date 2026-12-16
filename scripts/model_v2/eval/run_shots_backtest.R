@@ -26,6 +26,7 @@ source(here::here("scripts", "model_v2", "eval", "harness.R"))
 source(here::here("scripts", "model_v2", "eval", "models", "shots_ratings.R"))
 source(here::here("scripts", "model_v2", "eval", "tune_shots.R"))
 source(here::here("scripts", "model_v2", "data", "squiggle.R"))
+source(here::here("scripts", "model_v2", "eval", "report_phase1b.R"))
 
 HELD_OUT <- 2017:2026
 RECENT   <- 2021:2026
@@ -33,6 +34,7 @@ ALL      <- 2012:2026
 
 # Backbone the residual ML layer sits on: chosen by 2000-2016 tuning loss.
 ML_BACKBONE <- Sys.getenv("ML_BACKBONE", "combined")
+ML_1B_JSON <- v2_data_dir("tuning", "shots_residual_ml_1b.json")
 
 RUNS <- list(
   main        = list(config = "main", seasons = 2000:2026, label = "Shots ratings"),
@@ -42,6 +44,33 @@ RUNS <- list(
   no_conv     = list(config = "no_conv", seasons = ALL, label = "Shots only, fixed conversion"),
   team_conv   = list(config = "team_conv", seasons = ALL, label = "Shots, team conversion"),
   combined    = list(config = "combined", seasons = 2000:2026, label = "Shots, venue (a)+(b), team conversion")
+)
+
+# Phase 1b runs (venue values, totals, distribution). 2000-2026, so every
+# run also has the 2000-2016 tuning window scored through the harness (used
+# to choose the simulation distribution; never 2017-2026).
+P1B_ALL <- 2000:2026
+RUNS_1B <- list(
+  var1          = list(config = "combined", overrides = list(var_scale = 1), seasons = P1B_ALL,
+                       label = "Combined, var_scale 1"),
+  vpv_venue     = list(config = "vpv_venue", seasons = P1B_ALL, label = "Combined + VPV per venue"),
+  vpv_state     = list(config = "vpv_state", seasons = P1B_ALL, label = "Combined + VPV per state"),
+  vpv_venue_state = list(config = "vpv_venue_state", seasons = P1B_ALL,
+                         label = "Combined + VPV venue within state"),
+  vpv_team      = list(config = "vpv_team", seasons = P1B_ALL,
+                       label = "Combined + one value per team (diagnostic)"),
+  vpv_mae       = list(config = "vpv_mae", seasons = P1B_ALL,
+                       label = "Combined + VPV per venue, MAE-tuned (sensitivity)"),
+  totals        = list(config = "totals", seasons = P1B_ALL, label = "Combined + totals (score RMSE)"),
+  dist_normal   = list(config = "dist_normal", seasons = P1B_ALL,
+                       label = "Combined, width tuned on score density"),
+  dist_gamma    = list(config = "dist_gamma", seasons = P1B_ALL, label = "Combined, gamma mixture"),
+  tcop_4        = list(config = "dist_normal", overrides = list(tail_mix = "t_copula", tail_shape = 4),
+                       seasons = P1B_ALL, label = "Combined, width tuned, t copula df 4"),
+  tcop_10       = list(config = "dist_normal", overrides = list(tail_mix = "t_copula", tail_shape = 10),
+                       seasons = P1B_ALL, label = "Combined, width tuned, t copula df 10"),
+  p1b_final     = list(config = "p1b_final", seasons = P1B_ALL, label = "Phase 1b final"),
+  p1b_sims      = list(config = "p1b_sims", seasons = P1B_ALL, label = "Phase 1b final, sims width")
 )
 
 backtest_path <- function(run, suffix = "") {
@@ -58,7 +87,36 @@ summarise_samples <- function(scored) {
   scored$sim_draw      <- vapply(ss, function(s) mean(abs(s[, 1] - s[, 2]) < 0.5), 0)
   scored$sim_cor       <- vapply(ss, function(s) cor(s[, 1], s[, 2]), 0)
   scored$sim_total     <- vapply(ss, function(s) mean(s[, 1] + s[, 2]), 0)
+  # Phase 1b: proper scores of the whole distribution, from the samples.
+  # CRPS = E|X - y| - E|X - X'|/2; ls_* = -log of a Gaussian-kernel density
+  # (bandwidth 3 points) of the samples at the actual value, a tail-sensitive
+  # score that works for every simulator (t copula included).
+  tot <- scored$home_points + scored$away_points
+  scored$crps_margin <- unlist(purrr::map2(ss, scored$margin, ~ crps_sample(.x[, 1] - .x[, 2], .y)))
+  scored$crps_total  <- unlist(purrr::map2(ss, tot, ~ crps_sample(.x[, 1] + .x[, 2], .y)))
+  scored$crps_home   <- unlist(purrr::map2(ss, scored$home_points, ~ crps_sample(.x[, 1], .y)))
+  scored$crps_away   <- unlist(purrr::map2(ss, scored$away_points, ~ crps_sample(.x[, 2], .y)))
+  scored$ls_margin   <- unlist(purrr::map2(ss, scored$margin, ~ kde_logscore(.x[, 1] - .x[, 2], .y)))
+  scored$ls_total    <- unlist(purrr::map2(ss, tot, ~ kde_logscore(.x[, 1] + .x[, 2], .y)))
+  scored$pit_total   <- unlist(purrr::map2(ss, tot, function(s, y) {
+    t <- s[, 1] + s[, 2]; mean(t < y) + 0.5 * mean(t == y) }))
+  for (l in c(0.5, 0.8, 0.95)) {
+    a <- (1 - l) / 2
+    scored[[paste0("cover_total_", l)]] <- unlist(purrr::map2(ss, tot, function(s, y) {
+      q <- stats::quantile(s[, 1] + s[, 2], c(a, 1 - a), names = FALSE); y >= q[1] & y <= q[2] }))
+  }
   scored
+}
+
+crps_sample <- function(x, y) {
+  if (is.na(y)) return(NA_real_)
+  n <- length(x); x <- sort(x)
+  mean(abs(x - y)) - sum(x * (2 * seq_len(n) - n - 1)) / n^2
+}
+
+kde_logscore <- function(x, y, bw = 3) {
+  if (is.na(y)) return(NA_real_)
+  -log(max(mean(dnorm(y - x, sd = bw)), 1e-8))
 }
 
 save_run <- function(scored, run) {
@@ -76,8 +134,8 @@ save_run <- function(scored, run) {
 }
 
 run_config <- function(run, matches, travel) {
-  r <- RUNS[[run]]
-  pars <- tuned_params(r$config)
+  r <- c(RUNS, RUNS_1B)[[run]]
+  pars <- modifyList(tuned_params(r$config), r$overrides %||% list())
   mod <- shots_ratings_model(pars, name = r$label, travel = travel)
   t0 <- Sys.time()
   s <- walk_forward(mod, matches, seasons = r$seasons, mode = "round", verbose = FALSE)
@@ -106,8 +164,10 @@ run_temperature <- function(matches, travel) {
 
 # ── Residual ML layer ────────────────────────────────────────────────────────
 
-ml_tune <- function(matches, travel) {
+ml_tune <- function(matches, travel, backbone = ML_BACKBONE,
+                    out_json = v2_data_dir("tuning", "shots_residual_ml.json")) {
   source(here::here("scripts", "model_v2", "eval", "models", "residual_ml.R"))
+  ML_BACKBONE <- backbone
   pars <- modifyList(tuned_params(ML_BACKBONE), list(record = TRUE))
   mod <- shots_ratings_model(pars, travel = travel, samples = FALSE)
   h <- matches %>% filter(!is.na(result), season <= max(TUNE_SEASONS)) %>% arrange(date, game_id)
@@ -123,20 +183,21 @@ ml_tune <- function(matches, travel) {
     message(eng, ": CV MAE ", round(out[[eng]]$cv_mae, 3), " vs backbone ",
             round(t$backbone$mae, 3))
   }
-  jsonlite::write_json(out, v2_data_dir("tuning", "shots_residual_ml.json"),
-                       auto_unbox = TRUE, pretty = TRUE, digits = 8)
+  jsonlite::write_json(out, out_json, auto_unbox = TRUE, pretty = TRUE, digits = 8)
   out
 }
 
-run_ml <- function(engine, matches, travel) {
+run_ml <- function(engine, matches, travel, backbone = ML_BACKBONE,
+                   json = v2_data_dir("tuning", "shots_residual_ml.json"),
+                   run_name = engine) {
   source(here::here("scripts", "model_v2", "eval", "models", "residual_ml.R"))
-  hp <- jsonlite::read_json(v2_data_dir("tuning", "shots_residual_ml.json"),
-                            simplifyVector = TRUE)[[engine]]$best
-  lab <- RUNS[[purrr::detect_index(RUNS, ~ .x$config == ML_BACKBONE)]]$label
-  mod <- residual_ml_model(tuned_params(ML_BACKBONE), engine = engine, hyper = hp,
+  hp <- jsonlite::read_json(json, simplifyVector = TRUE)[[engine]]$best
+  runs <- c(RUNS, RUNS_1B)
+  lab <- runs[[purrr::detect_index(runs, ~ .x$config == backbone && is.null(.x$overrides))]]$label
+  mod <- residual_ml_model(tuned_params(backbone), engine = engine, hyper = hp,
                            travel = travel, name = paste0(lab, " + ", engine, " residual"))
   s <- walk_forward(mod, matches, seasons = ALL, mode = "round", verbose = FALSE)
-  save_run(s, engine)
+  save_run(s, run_name)
 }
 
 # ── Comparison with v1 ───────────────────────────────────────────────────────
@@ -344,7 +405,11 @@ if (sys.nframe() == 0) {
   matches <- read_cache(v2_data_dir("matches.parquet"))
   travel <- load_travel()
   for (a in args) {
-    if (a %in% names(RUNS)) run_config(a, matches, travel)
+    if (a %in% c(names(RUNS), names(RUNS_1B))) run_config(a, matches, travel)
+    else if (a == "ml_tune_1b") ml_tune(matches, travel, "p1b_final", ML_1B_JSON)
+    else if (a %in% c("xgboost_1b", "glmnet_1b"))
+      run_ml(sub("_1b$", "", a), matches, travel, "p1b_final", ML_1B_JSON, paste0("1b_", sub("_1b$", "", a)))
+    else if (a == "report_1b") { r <- write_results_1b(); print(r$views, n = 200, width = 200) }
     else if (a == "temperature") run_temperature(matches, travel)
     else if (a == "ml_tune") ml_tune(matches, travel)
     else if (a %in% c("xgboost", "glmnet")) run_ml(a, matches, travel)
