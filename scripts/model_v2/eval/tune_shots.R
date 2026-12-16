@@ -92,6 +92,12 @@ PHASE1B_CONFIGS <- list(
                          tune = c(combined_tune, vpv_tuning)),
   vpv_venue_state = list(base = "combined", fixed = list(vpv = "venue_state"),
                          tune = c(combined_tune, vpv_tuning)),
+  # Added after the held-out bias tables had been seen (Carlton +6 and
+  # Geelong -6 in both windows, untouched by any ground-keyed VPV): values
+  # keyed on the nominal home / away label (per-team home advantage and
+  # away penalty). Reported as a flagged variant; not part of choose_vpv().
+  vpv_home_away   = list(base = "vpv_state", fixed = list(vpv = "home_away"),
+                         tune = c(combined_tune, vpv_tuning)),
   # Diagnostic, added after vpv_state came out best with fast decay and
   # almost no shrinkage: one value per team for every venue (pure residual
   # "form", no venue in it), to see how much of the VPV gain is venue-specific.

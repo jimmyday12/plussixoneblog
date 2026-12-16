@@ -77,8 +77,8 @@ Write-up: `docs/model-v2/phase1b-venue-values.md`; generated tables:
 `shots_ratings.R` that is off by default, so Phase 1 reproduces exactly
 (a test checks the stored combined backtest).
 
-- Venue Performance Values: `vpv = "venue" | "state" | "venue_state"`
-  (`"team"` is a diagnostic), with `vpv_w`, `vpv_n0` (shrinkage) and
+- Venue Performance Values: `vpv = "venue" | "state" | "venue_state" |
+  "home_away"` (`"team"` is a diagnostic), with `vpv_w`, `vpv_n0` (shrinkage) and
   `vpv_decay` (per season). Learned in the same pass from the base
   shot-margin residual; 0 for a team with no games at a venue.
 - Totals: `mu_reset` (start-of-season move of `mu` toward last season's
@@ -90,8 +90,13 @@ Write-up: `docs/model-v2/phase1b-venue-values.md`; generated tables:
 - `tune_shots.R`: configs can build on another config (`base`) and use any
   of the objectives `log_loss`, `score_rmse`, `score_logdens`,
   `margin_mae`. The final chain is `p1b_totals -> p1b_final -> p1b_sims`.
+- Margin stretch: `stretch` scales the predicted margin at prediction
+  time and keeps the total (default 1). `p1b_coherent` tunes it in
+  alternation with `var_scale` (`tune_alternating()`); flagged post hoc and
+  not adopted, see the write-up.
 - `run_shots_backtest.R`: runs in `RUNS_1B`, `ml_tune_1b`, `xgboost_1b`,
-  `glmnet_1b`, and `report_1b` (`report_phase1b.R`). Backtests also store
+  `glmnet_1b` (on `p1b_final`), `ml_tune_1bc`, `xgboost_1bc`, `glmnet_1bc`
+  (on `p1b_coherent`), and `report_1b` (`report_phase1b.R`). Backtests also store
   CRPS, kernel log scores, total-score coverage and PIT.
 
 ## Tests

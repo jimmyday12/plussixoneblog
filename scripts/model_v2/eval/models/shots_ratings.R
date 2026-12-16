@@ -52,7 +52,10 @@
 # signed from that team's side):
 #   u = S / (N + vpv_n0)        S, N: sums of residuals and games there,
 #                               both x vpv_decay at each season rollover
-# "team" (a diagnostic) pools every venue into one value per team: a shrunk
+# "home_away" keys the value on the nominal home/away label instead of the
+# ground: each team has a home value (its base residual as the home team)
+# and an away value (as the away team), i.e. a shrunk per-team home
+# advantage and away penalty. "team" (a diagnostic) pools every venue into one value per team: a shrunk
 # residual "form" term with no venue in it. "venue_state" shrinks a venue
 # value toward the team's state value instead of 0: u_v = (S_v + n0 u_s) / (N_v + n0), u_s = S_s / (N_s + n0). The term
 # added to V is vpv_w x (u_home - u_away). A team with no games at a venue
@@ -108,7 +111,7 @@ SR_PARAMS <- list(
   form_alpha    = 0.3,       # EW rate of the per-team residual "form" (ML layer only)
   record        = FALSE,     # keep a per-game log of pre-game features
   # Phase 1b (defaults reproduce Phase 1)
-  vpv           = "none",    # "none", "venue", "state", "venue_state" or "team"
+  vpv           = "none",    # "none", "venue", "state", "venue_state", "home_away" or "team"
   vpv_w         = 0,         # weight of (u_home - u_away) in V
   vpv_n0        = 8,         # shrinkage, pseudo-games at a value of 0
   vpv_decay     = 0.8,       # S and N multiplied by this at each season rollover
@@ -330,7 +333,10 @@ sr_process <- function(st, f, idx, p, team_names) {
     if (is.na(mu)) mu <- (yh + ya) / (2 * len)
     if (!pts && is.na(conv)) conv <- (f$hg[i] + f$ag[i]) / (yh + ya)
     vv <- 0
-    if (use_vpv) {
+    if (use_vpv && vmode == "home_away") {
+      uh <- Ss[h, 1] / (Ns[h, 1] + n0); ua <- Ss[a, 2] / (Ns[a, 2] + n0)
+      vv <- vw * (uh - ua)
+    } else if (use_vpv) {
       vi <- f$vi[i]; si <- if (vmode == "team") 1L else f$si[i]
       us_h <- if (si > 0) Ss[h, si] / (Ns[h, si] + n0) else 0
       us_a <- if (si > 0) Ss[a, si] / (Ns[a, si] + n0) else 0
@@ -373,7 +379,11 @@ sr_process <- function(st, f, idx, p, team_names) {
     mu <- mu + p$mu_alpha * ((yh + ya) / (2 * len) - mu)
     mu_sum <- mu_sum + (yh + ya) / (2 * len); mu_cnt <- mu_cnt + 1
     hadj <- hadj + ha * (eh - ea)
-    if (use_vpv) {
+    if (use_vpv && vmode == "home_away") {
+      r0 <- eh - ea + vv
+      Ss[h, 1] <- Ss[h, 1] + r0; Ns[h, 1] <- Ns[h, 1] + 1
+      Ss[a, 2] <- Ss[a, 2] - r0; Ns[a, 2] <- Ns[a, 2] + 1
+    } else if (use_vpv) {
       # base residual: the margin error before the VPV term, home side
       r0 <- eh - ea + vv
       if (vi > 0) {
@@ -431,9 +441,11 @@ sr_predict_moments <- function(st, f, idx, p, team_names) {
   st <- sr_regress(st, p, s)
   st <- sr_init_teams(st, p, c(f$h[idx], f$a[idx]), team_names)
   h <- f$h[idx]; a <- f$a[idx]; len <- f$len[idx]
-  vpv <- if (p$vpv == "none") numeric(length(idx)) else
-    p$vpv_w * (sr_vpv_value(st, p, h, f$vi[idx], f$si[idx]) -
-               sr_vpv_value(st, p, a, f$vi[idx], f$si[idx]))
+  vpv <- if (p$vpv == "none") numeric(length(idx)) else if (p$vpv == "home_away") {
+    p$vpv_w * (st$Ss[cbind(h, 1L)] / (st$Ns[cbind(h, 1L)] + p$vpv_n0) -
+               st$Ss[cbind(a, 2L)] / (st$Ns[cbind(a, 2L)] + p$vpv_n0))
+  } else p$vpv_w * (sr_vpv_value(st, p, h, f$vi[idx], f$si[idx]) -
+                    sr_vpv_value(st, p, a, f$vi[idx], f$si[idx]))
   V <- venue_term(f, p, idx) + (st$hadj %||% 0) + vpv
   mh <- (st$mu + st$att[h] - st$def[a] + V / 2) * len
   ma <- (st$mu + st$att[a] - st$def[h] - V / 2) * len

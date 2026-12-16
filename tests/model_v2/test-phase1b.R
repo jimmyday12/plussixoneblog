@@ -16,7 +16,7 @@ P1B <- list(start_season = 2008, n_samples = 1000, k = 0.12, carry = 0.7,
 
 test_that("VPVs and the totals reset use only earlier games", {
   m <- TD$m
-  for (v in c("venue", "state", "venue_state", "team")) {
+  for (v in c("venue", "state", "venue_state", "team", "home_away")) {
     pars <- modifyList(P1B, list(vpv = v))
     a <- walk_forward(shots_ratings_model(pars, travel = TD$travel, keep_samples = FALSE),
                       m, seasons = 2011, mode = "round", verbose = FALSE)
