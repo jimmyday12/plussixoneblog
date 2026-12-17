@@ -203,18 +203,20 @@ v2_form <- function(played_hna, teams) {
 # o: list with results, elo, predictions (or NULL), sims (simulate_season
 # output or NULL), season, current_round, sims_round, form, ongoing,
 # season_complete, updated (POSIXct), game_dat.
-write_v2_outputs <- function(o, out_dir = V2_OUT_DIR) {
-  dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+write_v2_outputs <- function(o, out_dir = V2_OUT_DIR, raw_dir = out_dir) {
+  for (d in unique(c(out_dir, raw_dir))) dir.create(d, recursive = TRUE, showWarnings = FALSE)
   fp <- function(f) file.path(out_dir, f)
-  write_rds(list(results = o$results, elo = o$elo, predictions = o$predictions), fp("AFLM.rds"), compress = "bz")
+  rp <- function(f) file.path(raw_dir, f)   # v1's raw-data files
+  write_rds(list(results = o$results, elo = o$elo, predictions = o$predictions), rp("AFLM.rds"), compress = "bz")
   write_csv(o$results, fp("AFLM_results.csv"))
   write_csv(o$elo, fp("AFLM_elo.csv"))
-  write_csv(v2_current_elo(o$elo, o$updated), fp("current_elo.csv"))
+  if (raw_dir != out_dir) write_csv(o$elo, rp("AFLM_elo.csv"))
+  write_csv(v2_current_elo(o$elo, o$updated), rp("current_elo.csv"))
   stamp <- format(o$updated, "%Y-%m-%d %H:%M")
   if (!o$season_complete && !is.null(o$predictions)) {
-    write_csv(o$predictions, fp("predictions.csv"))
+    write_csv(o$predictions, rp("predictions.csv"))
     write_csv(o$predictions %>% select(Season, round = Round.Number, Date, Home.Team, Away.Team,
-                                       Probability, Prediction), fp("predictions_new.csv"))
+                                       Probability, Prediction), rp("predictions_new.csv"))
     write_csv(o$predictions, fp("AFLM_predictions.csv"))
     if (nrow(o$predictions))
       v2_update_pred_history(fp(sprintf("AFLM_predictions_history_%d.csv", max(o$predictions$Season))),
@@ -222,7 +224,7 @@ write_v2_outputs <- function(o, out_dir = V2_OUT_DIR) {
   }
   if (!o$season_complete && !is.null(o$sims)) {
     sr <- o$sims
-    past <- if (file.exists(fp("AFLM_sims.rds"))) read_rds(fp("AFLM_sims.rds")) else NULL
+    past <- if (file.exists(rp("AFLM_sims.rds"))) read_rds(rp("AFLM_sims.rds")) else NULL
     summ <- v2_sim_summary(sr, o$season, o$current_round)
     all <- v2_sim_data_all(sr)
     cnt <- v2_sim_count(all, summ, sr$n_sims, o$season, o$current_round)
@@ -230,9 +232,9 @@ write_v2_outputs <- function(o, out_dir = V2_OUT_DIR) {
       summ <- past$sim_data_summary %>% filter(!(Round == o$current_round & Season == o$season)) %>% bind_rows(summ)
       cnt <- past$simCount %>% filter(!(Round == o$current_round & Season == o$season)) %>% bind_rows(cnt)
     }
-    write_rds(list(sim_data_summary = summ, sim_data_all = all, simCount = cnt), fp("AFLM_sims.rds"), compress = "bz")
-    write_csv(summ, fp("AFLM_sims_summary.csv"))
-    write_csv(cnt, fp("AFLM_sims_positions.csv"))
+    write_rds(list(sim_data_summary = summ, sim_data_all = all, simCount = cnt), rp("AFLM_sims.rds"), compress = "bz")
+    write_csv(summ, rp("AFLM_sims_summary.csv"))
+    write_csv(cnt, rp("AFLM_sims_positions.csv"))
     comb <- v2_sims_combined(sr, o$season, o$sims_round, o$elo, o$form)
     write_csv(comb, fp("AFLM_sims_combined.csv"))
     new <- comb %>% mutate(Updated = o$updated)

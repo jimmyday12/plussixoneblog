@@ -43,12 +43,16 @@ round_fnc <- function(x) {
 #round <- 15
 #round <- 16
   
+# Gauss SD: model v2 writes a per-game predicted SD of the margin (Margin.SD);
+# v1 has none, so it falls back to a flat 40.
+has_sd <- "Margin.SD" %in% names(predictions)
+
 predictions <- predictions %>%
   filter(Round.Number == min(Round.Number)) %>%
   mutate_at(c("Home.Team", "Away.Team"), map_names_to_monash) %>%
   group_by(Home.Team, Away.Team) %>%
   mutate(Margin = round_fnc(Prediction),
-         `Std. Dev.` = 40) %>%
+         `Std. Dev.` = if (has_sd) round(Margin.SD) else 40) %>%
   rename(Home = Home.Team, 
          Away = Away.Team) %>%
   select(Home, Away, Margin, `Std. Dev.`, Probability)

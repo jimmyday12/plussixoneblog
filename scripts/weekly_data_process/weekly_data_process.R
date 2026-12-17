@@ -32,6 +32,9 @@ filt_date       <- Sys.Date()
 fixture_bug     <- FALSE
 grand_final_bug <- FALSE
 save_data       <- TRUE
+# Model: "v1" (Elo, below) or "v2" (scripts/model_v2/, set in data_process.yaml).
+# Both write the same files; rollback is setting it back to v1.
+MODEL_VERSION   <- Sys.getenv("MODEL_VERSION", "v1")
 sim_num         <- 10000
 manual_overide  <- TRUE
 
@@ -172,6 +175,16 @@ if (new_data) {
   elo_dat <- run_new_elo(dat$results, params, use_margin = FALSE)
   dat$results <- elo_dat$results
   margin_cal  <- fit_margin_calibration(elo_dat$results)  
+
+  # Model v2 (docs/model-v2/phase3-sims-and-outputs.md): hand the cleaned data
+  # to v2, which writes the same files to processed-data/ and raw-data/.
+  # v1's predictions, sims and saving below are skipped.
+  if (MODEL_VERSION == "v2") {
+    cli_progress_step("Model v2")
+    v2_env <- new.env()
+    source(here::here("scripts", "model_v2", "run_weekly_v2.R"), local = v2_env)
+    if (save_data) v2_env$run_weekly_v2_live(dat$results, dat$fixture, season)
+  } else {
   
   # Last completed round. Defined here rather than inside the simulation block
   # below because that block is skipped once the H&A season is done, but finals
@@ -500,9 +513,9 @@ if (new_data) {
     
     cli_progress_done()
   }
-  
+  } # end of MODEL_VERSION v1
 }
 
 #plan(sequential)
 
-cli_alert_success("Finished!")
+cli_alert_success(paste0("Finished! (model ", MODEL_VERSION, ")"))

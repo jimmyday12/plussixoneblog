@@ -67,6 +67,10 @@ v1_last_round <- function(res) {
 # results: completed games in v1's schema; fixture: unplayed games (Season,
 # Game, Date, Round.Number, Venue, Home.Team, Away.Team[, Round.Type]).
 v2_inputs_from_v1 <- function(results, fixture, season) {
+  # Between finals weeks the AFL lists the next week's games with placeholder
+  # teams: keep only games between teams that have played in the last two seasons.
+  known <- unique(c(results$Home.Team[results$Season >= season - 1], results$Away.Team[results$Season >= season - 1]))
+  fixture <- fixture %>% filter(Home.Team %in% known, Away.Team %in% known, !Game %in% results$Game)
   fx <- fixture %>% mutate(Round.Type = if ("Round.Type" %in% names(fixture)) Round.Type else "Regular")
   gd <- bind_rows(results, fx)
   ve <- v1_venue_exp(gd)
@@ -157,7 +161,8 @@ run_weekly_v2 <- function(inp, out_dir = Sys.getenv("V2_OUT_DIR", V2_OUT_DIR), n
                           n_sims = as.integer(Sys.getenv("V2_SIMS", "10000")),
                           lineup_mode = Sys.getenv("V2_LINEUPS", if (inp$mode == "replay") "cache" else "live"),
                           shadow = Sys.getenv("V2_SHADOW", "1") != "0", lists = NULL,
-                          shadow_path = NULL, log_path = file.path(V2_LOG_DIR, "weekly_runs.csv")) {
+                          shadow_path = NULL, log_path = file.path(V2_LOG_DIR, "weekly_runs.csv"),
+                          raw_dir = out_dir) {
   t0 <- Sys.time()
   p <- v2_prod_params()
   S <- inp$season
@@ -224,7 +229,7 @@ run_weekly_v2 <- function(inp, out_dir = Sys.getenv("V2_OUT_DIR", V2_OUT_DIR), n
             ongoing = any(!up$is_final), season_complete = season_complete, updated = now,
             game_dat = bind_rows(inp$results_v1 %>% select(Game, Season, Round.Number, Home.Team, Away.Team),
                                  inp$fixture_v1 %>% select(Game, Season, Round.Number, Home.Team, Away.Team)))
-  write_v2_outputs(o, out_dir)
+  write_v2_outputs(o, out_dir, raw_dir)
 
   # Shadow log and run log
   if (shadow && nrow(nxt)) {
@@ -249,6 +254,18 @@ run_weekly_v2 <- function(inp, out_dir = Sys.getenv("V2_OUT_DIR", V2_OUT_DIR), n
                   S, as.character(log$next_round), src[["named"]], src[["expected"]], src[["none"]],
                   as.numeric(difftime(Sys.time(), t0, units = "secs"))))
   invisible(list(predictions = preds, pred = pred, sims = sr, log = log, feed = feed))
+}
+
+# The switch (MODEL_VERSION=v2 in data_process.yaml): weekly_data_process.R
+# fetches and cleans the data as before (its dat$results and dat$fixture, with
+# v1's ELO columns for the history) and hands them here. v2 then writes v1's
+# files to the live folders: processed-data/ and raw-data/.
+run_weekly_v2_live <- function(results, fixture, season,
+                               out_dir = here::here("data_files", "processed-data"),
+                               raw_dir = here::here("data_files", "raw-data"), ...) {
+  tryCatch(fetch_squiggle_games(season, refresh = TRUE),
+           error = function(e) message("Squiggle games not refreshed: ", conditionMessage(e)))
+  run_weekly_v2(v2_inputs_from_v1(results, fixture, season), out_dir = out_dir, raw_dir = raw_dir, ...)
 }
 
 # Replay a season round by round (Phase 4 prep): every round_key of the season.

@@ -1,6 +1,9 @@
 name: model v2 (shadow)
 
 # Phase 4 shadow running of model v2 (docs/model-v2/phase3-sims-and-outputs.md).
+# Once v2 is live (MODEL_VERSION: v2 in data_process.yaml) the weekly run step
+# is skipped, because data_process.yaml runs v2 itself; the cache refresh and
+# the v2 tests still run. Rolling back to v1 turns the shadow run back on.
 # Writes ONLY to data_files/model_v2/. v1 (data_process.yaml) stays live and
 # stays the Squiggle / Monash submission. Reads the AFLM.rds that
 # data_process.yaml writes, so it runs after each "update data" run, plus a
@@ -50,8 +53,13 @@ jobs:
             any::glmnet
             any::xgboost
             github::jimmyday12/fitzRoy
-      - name: v2 weekly run
-        run: Rscript scripts/model_v2/run_weekly_v2.R live
+      - name: v2 weekly run (shadow folder; skipped while v2 is the live model)
+        run: |
+          if grep -qE '^\s*MODEL_VERSION:\s*v2\s*$' .github/workflows/data_process.yaml; then
+            echo "v2 is live (data_process.yaml writes the published files and the shadow log); shadow run skipped"
+          else
+            Rscript scripts/model_v2/run_weekly_v2.R live
+          fi
       - name: Refresh v2 season caches (for the 2027 shadow scoring)
         run: Rscript scripts/model_v2/refresh_v2_data.R
       - name: v2 tests (incl. output contract)
