@@ -199,3 +199,33 @@ Write-up: `docs/model-v2/phase3-sims-and-outputs.md`; generated tables:
   (matches, team games, player stats, lineups, lineup features) for the 2027
   shadow scoring. `.github/workflows/model_v2.yaml` runs it after each v2
   weekly run (shadow only; writes `data_files/model_v2/` only).
+
+## List adjustment (pre-season lists; not adopted)
+
+Write-up: `docs/model-v2/list-adjustment.md`; generated tables:
+`docs/model-v2/list-adjustment-results.md`. Every switch is off by default, so
+production (`p2_prod`) reproduces exactly (`tests/model_v2/test-list-adjust.R`).
+By the pre-registered rules the term failed held out (−5.2 bits, +0.14 MAE
+against `p2_prod`, worse season-start sims), so it is in neither production
+nor the 2027 shadow.
+
+- `data/player_lists.R [from to]`: AFL club lists (`fetch_player_details_afl`),
+  `raw/player_lists_<season>.parquet`, 2012-2027; `list_for_season()` drops
+  mid-season draftees.
+- `eval/models/list_adjust.R`: per club and season, the best 22 of the new list
+  (top 22 by rate x expected share, Phase 2 player values at the end of the
+  previous season) against the typical 22 of its last 8 games (`dlist`,
+  `list_adj = "best22"`) or against the best 22 of last season's list
+  (`dchange`, `list_adj = "change"`), centred by season. Cached in
+  `list_deltas.parquet`.
+- `shots_ratings.R`: `list_adj`, `beta_list`. At the season rollover, after the
+  carry, each team's attack and defence move by `beta_list x ΔList / 2`
+  (`sr_list_shift()`, in the pass and in `sr_regress()`), so the season sims
+  see it in every game.
+- `eval/list_adjust_eval.R [tune] [rules] [runs] [sims] [y2027] [decide] [diag] [report]`:
+  `beta_list` tuned on 2013-2016 (`tuning/shots_ls_*.json`), rules LD / LT
+  (`tuning/list_rules.json`), harness runs `ls_prod`, `ls_a`, `ls_alt`,
+  season-sim validation with and without the term (`list_adjust/`), the 2027
+  per-team table, and the flagged post-hoc β sweep (`diag`).
+- `tune_shots.R`: a config can start from `base_params` (a function), e.g. the
+  fixed production config. `validate_sims()` takes `params`.
