@@ -14,6 +14,7 @@
 #   Rscript scripts/model_v2/eval/list_adjust_eval.R sims       # season-sim validation with / without
 #   Rscript scripts/model_v2/eval/list_adjust_eval.R y2027      # 2027 per-team sanity table
 #   Rscript scripts/model_v2/eval/list_adjust_eval.R decide report
+#   Rscript scripts/model_v2/eval/list_adjust_eval.R diag         # ⚑ post-hoc beta sweep (then report again)
 #
 # Everything here keeps production unchanged: the list term is a separate
 # switch (list_adj, beta_list in shots_ratings.R), off by default.
@@ -255,6 +256,27 @@ ls_2027 <- function(n_sims = 10000) {
   out
 }
 
+# ── ⚑ Post-hoc diagnostic (added after the held-out results were seen) ────────
+# Fast walk-forward bits for fixed beta_list values, both definitions, on
+# production and on Layer A, 2013-2016 and 2017-2026, relative to beta = 0.
+# Not a candidate and not used by any rule (list-adjustment.md §6).
+ls_diag_sweep <- function(prep = ls_prep(), betas = c(-0.2, -0.1, 0, 0.1, 0.2, 0.3)) {
+  bits1 <- function(prob, result) 1 + log2(ifelse(result == 1, prob, ifelse(result == 0, 1 - prob, sqrt(prob * (1 - prob)))))
+  out <- list()
+  for (base in c("prod", "a")) for (def in LS_DEFS) for (b in betas) {
+    pp <- modifyList(if (base == "prod") ls_prod_base() else ls_a_base(), list(list_adj = def, beta_list = b))
+    out[[length(out) + 1]] <- p2_rows(prep, pp, 2013:2026) %>%
+      mutate(w = ifelse(season <= 2016, "2013_16", "2017_26")) %>% group_by(w) %>%
+      summarise(bits = sum(bits1(prob, result)), .groups = "drop") %>% mutate(base = base, def = def, beta = b)
+  }
+  d <- bind_rows(out) %>% tidyr::pivot_wider(names_from = w, values_from = bits, names_prefix = "bits_") %>%
+    group_by(base, def) %>% mutate(d_bits_2013_16 = bits_2013_16 - bits_2013_16[beta == 0],
+                                   d_bits_2017_26 = bits_2017_26 - bits_2017_26[beta == 0]) %>% ungroup()
+  dir.create(LS_DIR, showWarnings = FALSE, recursive = TRUE)
+  write_cache(d, file.path(LS_DIR, "diag_beta_sweep.parquet"))
+  d
+}
+
 # ── Report (docs/model-v2/list-adjustment-results.md) ────────────────────────
 ls_report <- function(path = here::here("docs", "model-v2", "list-adjustment-results.md")) {
   r <- ls_rules_saved()
@@ -286,6 +308,7 @@ ls_report <- function(path = here::here("docs", "model-v2", "list-adjustment-res
     tidyr::pivot_wider(names_from = run, values_from = c(logloss, brier)) %>%
     mutate(d_logloss = logloss_list - logloss_base, d_brier = brier_list - brier_base)
   y <- read_cache(file.path(LS_DIR, "y2027.parquet"))
+  sw <- if (file.exists(file.path(LS_DIR, "diag_beta_sweep.parquet"))) read_cache(file.path(LS_DIR, "diag_beta_sweep.parquet")) else NULL
   ld <- read_cache(LS_PATH)
   cover <- ld %>% group_by(season) %>% summarise(clubs = n(), list_size = mean(n_list), with_history = mean(n_hist),
                                                  typical_still_listed = mean(typ_kept), best22_arrivals = mean(best_arrived),
@@ -327,6 +350,10 @@ ls_report <- function(path = here::here("docs", "model-v2", "list-adjustment-res
     "## Decision", "",
     sprintf("- Held out, `ls_prod` − `p2_prod`: %+.1f bits, MAE %+.3f; per-game log-loss gain %s.", dec$heldout_bits, dec$heldout_mae, fb(dec$heldout_boot)),
     sprintf("- Tier 1 (2027 shadow): **%s**. Tier 2 (case for 2028): **%s**.", if (dec$tier1_shadow) "pass" else "fail", if (dec$tier2_adopt_2028) "pass" else "fail"), "",
+    if (!is.null(sw) && "d_bits_2013_16" %in% names(sw)) c(
+      "## ⚑ Fixed-beta sweep (post hoc, diagnostic only)", "",
+      "Fast walk-forward bits relative to beta_list = 0 (`ls_diag_sweep()`), added after the held-out results were seen; not used by any rule.", "",
+      fmt_table(sw %>% select(base, def, beta, d_bits_2013_16, d_bits_2017_26), 2), "") else NULL,
     "## 2027 pre-season effect (sanity table)", "",
     "Ratings in points of margin against an average team at the start of 2027 (after the carry), wins and probabilities from 10,000 sims of the 2027 fixture from Round 1, without (`_base`) and with (`_list`) the list term.", "",
     fmt_table(y %>% transmute(team, dlist, dchange, best_arrived, rating_base, rating_list, shift_pts,
@@ -344,6 +371,7 @@ if (sys.nframe() == 0) {
     else if (x == "sims") ls_sims()
     else if (x == "y2027") print(ls_2027(), n = 18, width = 200)
     else if (x == "decide") str(ls_decide())
+    else if (x == "diag") print(ls_diag_sweep(), n = 50)
     else if (x == "report") ls_report()
     else stop("unknown step ", x)
   }
