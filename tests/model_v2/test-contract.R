@@ -8,7 +8,7 @@ library(readr)
 v2_dir <- Sys.getenv("V2_CONTRACT_DIR", here::here("data_files", "model_v2", "processed-data"))
 v1_proc <- here::here("data_files", "processed-data")
 v1_raw <- here::here("data_files", "raw-data")
-EXTRAS <- c("Home.Score.Pred", "Away.Score.Pred", "Margin.SD", "Lineup.Source")
+EXTRAS <- c("Home.Score.Pred", "Away.Score.Pred", "Margin.SD", "Lineup.Source", "Attack", "Defence")
 TEAMS <- c("Adelaide", "Brisbane Lions", "Carlton", "Collingwood", "Essendon", "Fremantle", "Geelong",
            "Gold Coast", "GWS", "Hawthorn", "Melbourne", "North Melbourne", "Port Adelaide",
            "Richmond", "St Kilda", "Sydney", "West Coast", "Footscray")
@@ -72,6 +72,8 @@ test_that("results and ratings are complete and in range", {
   e <- rd(v2_dir, "current_elo.csv")
   expect_equal(nrow(e), 18); expect_setequal(e$Team, TEAMS)
   expect_true(all(e$ELO >= 1200 & e$ELO <= 1800))
+  if (all(c("Attack", "Defence") %in% names(e)))
+    expect_equal(e$Attack + e$Defence, e$ELO - 1500, tolerance = 1e-6)
   el <- rd(v2_dir, "AFLM_elo.csv")
   expect_equal(nrow(el), 2 * nrow(r))
 })

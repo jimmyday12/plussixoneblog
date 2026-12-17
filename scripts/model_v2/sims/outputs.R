@@ -54,19 +54,22 @@ v2_rating_history <- function(history, params, travel, cache_env = .rating_cache
     f <- sr_features(new, travel, ti)
     st <- sr_grow(cache_env$state, length(cache_env$teams))
     teams <- cache_env$teams
-    out <- matrix(NA_real_, f$n, 6)
+    out <- matrix(NA_real_, f$n, 10)
     for (i in seq_len(f$n)) {
       hi <- f$h[i]; ai <- f$a[i]
       pre <- sr_init_teams(sr_regress(st, p, f$season[i]), p, c(hi, ai), teams)
       mo <- sr_predict_moments(st, f, i, p, teams)
       st <- sr_process(st, f, i, p, teams)
+      k <- 1 + 5 * st$conv
       out[i, ] <- c(rating_points(pre, hi), rating_points(pre, ai),
-                    rating_points(st, hi), rating_points(st, ai), mo$prob_normal, mo$mean_margin)
+                    rating_points(st, hi), rating_points(st, ai), mo$prob_normal, mo$mean_margin,
+                    st$att[hi] * k, st$def[hi] * k, st$att[ai] * k, st$def[ai] * k)
     }
     cache_env$state <- st
     cache_env$rows <- bind_rows(cache_env$rows, tibble(
       game_id = f$game_id, home_pre = out[, 1], away_pre = out[, 2],
-      home_post = out[, 3], away_post = out[, 4], prob = out[, 5], margin = out[, 6]))
+      home_post = out[, 3], away_post = out[, 4], prob = out[, 5], margin = out[, 6],
+      home_att = out[, 7], home_def = out[, 8], away_att = out[, 9], away_def = out[, 10]))
   }
   cache_env$ids <- ids
   cache_env$rows %>% filter(game_id %in% ids)
@@ -98,12 +101,23 @@ v2_elo_long <- function(results) {
     group_by(Team) %>% arrange(Game)
 }
 
-v2_current_elo <- function(elo, updated) {
+# Attack and defence (points a game against an average team; higher is better
+# for both) after each team's latest game. Attack + Defence = ELO - 1500.
+v2_attack_defence <- function(rh, results) {
+  g <- rh %>% inner_join(results %>% select(Game, Home.Team, Away.Team), by = c("game_id" = "Game"))
+  bind_rows(g %>% transmute(Game = game_id, Team = Home.Team, Attack = home_att, Defence = home_def),
+            g %>% transmute(Game = game_id, Team = Away.Team, Attack = away_att, Defence = away_def)) %>%
+    group_by(Team) %>% slice_max(Game, n = 1, with_ties = FALSE) %>% ungroup() %>%
+    select(Team, Attack, Defence)
+}
+
+v2_current_elo <- function(elo, updated, od = NULL) {
   elo %>% group_by(Team) %>% filter(Game == max(Game)) %>% filter(Game > 16000) %>%
     arrange(desc(ELO)) %>%
     mutate(ELO_change = ELO - ELO_pre, Season = format(Date, "%Y")) %>%
     select(Team, Date, Game, Season, Round, ELO, ELO_pre, ELO_change) %>%
-    mutate(Updated = updated)
+    mutate(Updated = updated) %>%
+    { if (is.null(od)) . else left_join(., od, by = "Team") }
 }
 
 # fixture_v1: Season, Game, Date, Round.Number, Venue, Home.Team, Away.Team.
@@ -181,7 +195,7 @@ v2_sim_count <- function(sim_all, summary, n_sims, season, round) {
 }
 
 # v1 combine_finals_sims()$sims_combined columns.
-v2_sims_combined <- function(sr, season, round, elo_long, form) {
+v2_sims_combined <- function(sr, season, round, elo_long, form, od = NULL) {
   last <- elo_long %>% ungroup() %>% group_by(Team) %>% slice_max(Game, n = 1, with_ties = FALSE) %>%
     ungroup() %>% transmute(Team, elo.old = ELO_pre, elo = ELO, elo.change = ELO - ELO_pre)
   sr$summary %>%
@@ -190,7 +204,8 @@ v2_sims_combined <- function(sr, season, round, elo_long, form) {
     left_join(last, by = "Team") %>%
     mutate(across(where(is.numeric), ~ replace_na(., 0))) %>%
     left_join(form, by = "Team") %>%
-    mutate(Form = coalesce(Form, "0-0"))
+    mutate(Form = coalesce(Form, "0-0")) %>%
+    { if (is.null(od)) . else left_join(., od, by = "Team") }
 }
 
 v2_form <- function(played_hna, teams) {
@@ -211,7 +226,7 @@ write_v2_outputs <- function(o, out_dir = V2_OUT_DIR, raw_dir = out_dir) {
   write_csv(o$results, fp("AFLM_results.csv"))
   write_csv(o$elo, fp("AFLM_elo.csv"))
   if (raw_dir != out_dir) write_csv(o$elo, rp("AFLM_elo.csv"))
-  write_csv(v2_current_elo(o$elo, o$updated), rp("current_elo.csv"))
+  write_csv(v2_current_elo(o$elo, o$updated, o$od), rp("current_elo.csv"))
   stamp <- format(o$updated, "%Y-%m-%d %H:%M")
   if (!o$season_complete && !is.null(o$predictions)) {
     write_csv(o$predictions, rp("predictions.csv"))
@@ -235,7 +250,7 @@ write_v2_outputs <- function(o, out_dir = V2_OUT_DIR, raw_dir = out_dir) {
     write_rds(list(sim_data_summary = summ, sim_data_all = all, simCount = cnt), rp("AFLM_sims.rds"), compress = "bz")
     write_csv(summ, rp("AFLM_sims_summary.csv"))
     write_csv(cnt, rp("AFLM_sims_positions.csv"))
-    comb <- v2_sims_combined(sr, o$season, o$sims_round, o$elo, o$form)
+    comb <- v2_sims_combined(sr, o$season, o$sims_round, o$elo, o$form, o$od)
     write_csv(comb, fp("AFLM_sims_combined.csv"))
     new <- comb %>% mutate(Updated = o$updated)
     hp <- fp("AFLM_sims_history.csv")
