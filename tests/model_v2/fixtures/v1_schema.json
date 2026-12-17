@@ -1,0 +1,191 @@
+{
+  "source": "v1 outputs at commit 3cc36b5c (last commit before MODEL_VERSION=v2)",
+  "csv": {
+    "AFLM_results.csv": {
+      "dir": "processed-data",
+      "columns": ["Game", "Date", "Round", "Home.Team", "Home.Goals", "Home.Behinds", "Home.Points", "Away.Team", "Away.Goals", "Away.Behinds", "Away.Points", "Venue", "Margin", "Season", "Round.Type", "Round.Number", "seas_rnd", "First.Game", "round.name", "Finals", "status", "Home.Venue.Exp", "Away.Venue.Exp", "Home.Interstate", "Away.Interstate", "Home.Factor", "Away.Factor", "Home.ELO_pre", "Away.ELO_pre", "Home.ELO", "Away.ELO", "Probability", "Prediction"],
+      "kinds": {
+        "Game": "num",
+        "Date": "time",
+        "Round": "num",
+        "Home.Team": "chr",
+        "Home.Goals": "num",
+        "Home.Behinds": "num",
+        "Home.Points": "num",
+        "Away.Team": "chr",
+        "Away.Goals": "num",
+        "Away.Behinds": "num",
+        "Away.Points": "num",
+        "Venue": "chr",
+        "Margin": "num",
+        "Season": "num",
+        "Round.Type": "chr",
+        "Round.Number": "num",
+        "seas_rnd": "chr",
+        "First.Game": "lgl",
+        "Home.Venue.Exp": "num",
+        "Away.Venue.Exp": "num",
+        "Home.Interstate": "lgl",
+        "Away.Interstate": "lgl",
+        "Home.Factor": "num",
+        "Away.Factor": "num",
+        "Home.ELO_pre": "num",
+        "Away.ELO_pre": "num",
+        "Home.ELO": "num",
+        "Away.ELO": "num",
+        "Probability": "num",
+        "Prediction": "num"
+      }
+    },
+    "AFLM_predictions.csv": {
+      "dir": "processed-data",
+      "columns": ["Season", "Game", "Date", "Day", "Time", "Round.Number", "Venue", "Home.Team", "Away.Team", "Prediction", "Probability", "Result"],
+      "kinds": {
+        "Season": "num",
+        "Game": "num",
+        "Date": "time",
+        "Day": "chr",
+        "Time": "chr",
+        "Round.Number": "num",
+        "Venue": "chr",
+        "Home.Team": "chr",
+        "Away.Team": "chr",
+        "Prediction": "num",
+        "Probability": "num",
+        "Result": "chr"
+      }
+    },
+    "AFLM_elo.csv": {
+      "dir": "processed-data",
+      "columns": ["Date", "Game", "Round", "Round.Number", "Team", "ELO", "ELO_pre", "Status"],
+      "kinds": {
+        "Date": "time",
+        "Game": "num",
+        "Round": "num",
+        "Round.Number": "num",
+        "Team": "chr",
+        "ELO": "num",
+        "ELO_pre": "num",
+        "Status": "chr"
+      }
+    },
+    "AFLM_sims_combined.csv": {
+      "dir": "processed-data",
+      "columns": ["Team", "Season", "Round", "Margin", "Wins", "Perc", "Top.10", "Top.4", "Top.2", "Top.1", "win_league", "make_gf", "make_prelim", "make_semis", "make_qf_ef", "make_finals", "elo.old", "elo", "elo.change", "Form"],
+      "kinds": {
+        "Team": "chr",
+        "Season": "num",
+        "Round": "num",
+        "Margin": "num",
+        "Wins": "num",
+        "Perc": "num",
+        "Top.10": "num",
+        "Top.4": "num",
+        "Top.2": "num",
+        "Top.1": "num",
+        "win_league": "num",
+        "make_gf": "num",
+        "make_prelim": "num",
+        "make_semis": "num",
+        "make_qf_ef": "num",
+        "make_finals": "num",
+        "elo.old": "num",
+        "elo": "num",
+        "elo.change": "num",
+        "Form": "chr"
+      }
+    },
+    "AFLM_home_away_ongoing.csv": {
+      "dir": "processed-data",
+      "columns": "home_away_ongoing",
+      "kinds": {
+        "home_away_ongoing": "lgl"
+      }
+    },
+    "predictions.csv": {
+      "dir": "raw-data",
+      "columns": ["Season", "Game", "Date", "Day", "Time", "Round.Number", "Venue", "Home.Team", "Away.Team", "Prediction", "Probability", "Result"],
+      "kinds": {
+        "Season": "num",
+        "Game": "num",
+        "Date": "time",
+        "Day": "chr",
+        "Time": "chr",
+        "Round.Number": "num",
+        "Venue": "chr",
+        "Home.Team": "chr",
+        "Away.Team": "chr",
+        "Prediction": "num",
+        "Probability": "num",
+        "Result": "chr"
+      }
+    },
+    "predictions_new.csv": {
+      "dir": "raw-data",
+      "columns": ["Season", "round", "Date", "Home.Team", "Away.Team", "Probability", "Prediction"],
+      "kinds": {
+        "Season": "num",
+        "round": "num",
+        "Date": "time",
+        "Home.Team": "chr",
+        "Away.Team": "chr",
+        "Probability": "num",
+        "Prediction": "num"
+      }
+    },
+    "current_elo.csv": {
+      "dir": "raw-data",
+      "columns": ["Team", "Date", "Game", "Season", "Round", "ELO", "ELO_pre", "ELO_change", "Updated"],
+      "kinds": {
+        "Team": "chr",
+        "Date": "time",
+        "Game": "num",
+        "Season": "num",
+        "Round": "num",
+        "ELO": "num",
+        "ELO_pre": "num",
+        "ELO_change": "num",
+        "Updated": "time"
+      }
+    },
+    "AFLM_sims_summary.csv": {
+      "dir": "raw-data",
+      "columns": ["Team", "Season", "Round", "Margin", "Wins", "Perc", "Top.10", "Top.4", "Top.2", "Top.1"],
+      "kinds": {
+        "Team": "chr",
+        "Season": "num",
+        "Round": "num",
+        "Margin": "num",
+        "Wins": "num",
+        "Perc": "num",
+        "Top.10": "num",
+        "Top.4": "num",
+        "Top.2": "num",
+        "Top.1": "num"
+      }
+    },
+    "AFLM_sims_positions.csv": {
+      "dir": "raw-data",
+      "columns": ["Team", "Rank", "Freq", "order", "txt", "Season", "Round"],
+      "kinds": {
+        "Team": "chr",
+        "Rank": "num",
+        "Freq": "num",
+        "order": "num",
+        "txt": "chr",
+        "Season": "num",
+        "Round": "num"
+      }
+    }
+  },
+  "rds": {
+    "AFLM.rds": {
+      "dir": "raw-data",
+      "names": ["results", "elo", "predictions"]
+    },
+    "AFLM_sims.rds": {
+      "dir": "raw-data",
+      "names": ["sim_data_summary", "sim_data_all", "simCount"]
+    }
+  }
+}
