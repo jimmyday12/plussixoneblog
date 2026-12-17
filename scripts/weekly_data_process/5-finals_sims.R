@@ -261,7 +261,9 @@ do_finals_sims <- function(sim_data_all,
       wk2_base_fixture %>%
         mutate(
           Home.Team = c(ldr$Team[1], ldr$Team[2], ldr$Team[5], ldr$Team[6]),
-          Away.Team = c(ldr$Team[4], ldr$Team[3], wc2_winner,  wc1_winner)
+          # EF1: 5th v the 7 v 10 winner; EF2: 6th v the 8 v 9 winner (as the
+          # 2026 finals were played: Geelong (5th) met Carlton, the 7 v 10 winner)
+          Away.Team = c(ldr$Team[4], ldr$Team[3], wc1_winner,  wc2_winner)
         )
     }) %>%
       map(add_formula_variables)
