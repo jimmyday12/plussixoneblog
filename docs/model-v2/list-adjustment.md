@@ -368,3 +368,26 @@ Rscript tests/model_v2/run_tests.R
   - `carry_exp` against `none` is judged the same way.
 - Brier, the other cut-offs and the wins error are reported, not ruled on.
 - **Caveat:** historical named lineups are the teams that played, so `next` and `carry` are slightly optimistic.
+
+**Result.** The generated tables are in `lineup-carry-results.md`. The `none` variant reproduces the stored production validation exactly.
+
+| season start, pooled log loss | value | Δ [90%, by season] | rule |
+|---|---|---|---|
+| `none` (Layer A in every game) | 0.4074 | | |
+| `next` (production today) | 0.4060 | −0.0014 [−0.0026, −0.0001] vs `none` | |
+| **`carry` (named chain, 8-game fade)** | **0.4006** | **−0.0054 [−0.0086, −0.0022] vs `next`** | **case for the production sims** |
+| `carry_exp` (expected 22 + list check) | 0.4081 | +0.0008 [−0.0000, +0.0016] vs `none` | fails |
+
+- **`carry` improves every event at season start:** top 8 0.5745 → 0.5688, top 4 0.4444 → 0.4365, premiership 0.1991 → 0.1966.
+- It also helps after rounds 6 and 18 (−0.0017 and −0.0036 against `next`), but is worse after round 12 (+0.0050). Those cut-offs are reported, not ruled on.
+- **The gain comes from the selected teams, not from the list.**
+  - Carrying the pre-selection expected 22, even with the Round 1 list check, gains nothing.
+  - So the useful season-start information is who is actually picked: fitness, availability and the new recruits who make the side. Last season's 22 with departures blanked out doesn't carry it.
+- **Caveat:** history's named teams are the ones that played, while the live run sees the Thursday team. Late changes are a small optimism, the same as in Phase 2.
+
+**Recommendation.**
+
+- In the season sims, carry the named-lineup term into each team's next 8 games with the linear fade, **once teams are named**.
+- Before teams are named, keep today's behaviour (next round only).
+- It is a sims-only change: game predictions are unchanged, and nothing is tuned.
+- Switching it on changes the published ladder projections, so it is the model owner's decision. It isn't switched on here.

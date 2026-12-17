@@ -116,9 +116,8 @@ lc_run <- function(seasons = LS_HELD, cuts = LS_SIM_CUTS, n_sims = 4000, variant
       rem <- ss %>% filter(!is_final, !game_id %in% played$game_id) %>% arrange(date, game_id)
       mo <- e$moments(rem, list(lineup = "none"))
       for (v in variants) {
-        bt <- switch(v, none = NULL, next = , carry = lc_team_terms(rem, lf, p, "chain"),
-                     carry_exp = lc_team_terms(rem, lf, p, "expected",
-                                               if (done == 0) xc %>% filter(season == s) else NULL))
+        bt <- if (v == "none") NULL else if (v %in% c("next", "carry")) lc_team_terms(rem, lf, p, "chain") else
+          lc_team_terms(rem, lf, p, "expected", if (done == 0) xc %>% filter(season == s) else NULL)
         term <- lc_game_terms(rem, bt, v)
         mo_next <- if (v == "none") NULL else
           tibble(game_id = rem$game_id, mh = pmax(mo$mh + term / 2 * mo$len, 1),
