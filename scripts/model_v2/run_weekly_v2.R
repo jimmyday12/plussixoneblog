@@ -27,7 +27,9 @@
 #   Rscript scripts/model_v2/run_weekly_v2.R                  # live
 #   Rscript scripts/model_v2/run_weekly_v2.R replay 2026 [r]  # one round (round_number r) or every round
 # Options via env: V2_SIMS (number of sims), V2_SHADOW=0 (skip the shadow log),
-# V2_LINEUPS=none (skip Layer B), V2_OUT_DIR.
+# V2_LINEUPS=none (skip Layer B), V2_OUT_DIR, V2_LINEUP_CARRY=0 (sims: next
+# round's lineup term only, not carried into later rounds; on by default,
+# list-adjustment.md §11).
 
 source(here::here("scripts", "model_v2", "sims", "outputs.R"))
 source(here::here("scripts", "model_v2", "data", "lineup_feed.R"))
@@ -161,6 +163,7 @@ run_weekly_v2 <- function(inp, out_dir = Sys.getenv("V2_OUT_DIR", V2_OUT_DIR), n
                           n_sims = as.integer(Sys.getenv("V2_SIMS", "10000")),
                           lineup_mode = Sys.getenv("V2_LINEUPS", if (inp$mode == "replay") "cache" else "live"),
                           shadow = Sys.getenv("V2_SHADOW", "1") != "0", lists = NULL,
+                          lineup_carry = Sys.getenv("V2_LINEUP_CARRY", "1") != "0",
                           shadow_path = NULL, log_path = file.path(V2_LOG_DIR, "weekly_runs.csv"),
                           raw_dir = out_dir) {
   t0 <- Sys.time()
@@ -209,7 +212,10 @@ run_weekly_v2 <- function(inp, out_dir = Sys.getenv("V2_OUT_DIR", V2_OUT_DIR), n
     eng$advance(hist)
     rem <- up %>% filter(!is_final)
     mo_next <- if (nrow(nxt) && !any(nxt$is_final)) tryCatch(eng$moments(nxt), error = function(e) NULL) else NULL
-    sr <- simulate_season(eng, S, played, rem, n_sims = n_sims, mo_next = mo_next,
+    carry <- if (lineup_carry && !is.null(mo_next))
+      tryCatch(lineup_carry_terms(nxt, travel_lu, p), error = function(e) NULL) else NULL
+    log$carry_teams <- NROW(carry)
+    sr <- simulate_season(eng, S, played, rem, n_sims = n_sims, mo_next = mo_next, carry = carry,
                           finals_done = played %>% filter(is_final),
                           history = hist %>% filter(season >= S - 4))
   }

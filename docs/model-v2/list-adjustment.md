@@ -390,4 +390,20 @@ Rscript tests/model_v2/run_tests.R
 - In the season sims, carry the named-lineup term into each team's next 8 games with the linear fade, **once teams are named**.
 - Before teams are named, keep today's behaviour (next round only).
 - It is a sims-only change: game predictions are unchanged, and nothing is tuned.
-- Switching it on changes the published ladder projections, so it is the model owner's decision. It isn't switched on here.
+- Switching it on changes the published ladder projections, so it is the model owner's decision.
+
+**Decision taken (17 December 2026):** the model owner switched it on.
+
+- **Where:**
+  - `simulate_season(carry = )` with `lineup_carry_terms()` / `lineup_carry_game_terms()` in `sims/season_sims.R`.
+  - Called from `run_weekly_v2.R` by default. `V2_LINEUP_CARRY=0` turns it off.
+- **What it does:**
+  - Each named team's lineup term (β 0.253 × L_named) is carried into its next 8 games with the linear fade.
+  - The next round keeps production's own lineup term.
+  - Teams that aren't named carry nothing, so runs before selection are unchanged.
+- **Logging:** the run log records `carry_teams`.
+- **Unchanged:** game predictions, `v2_production.json` and `SHADOW_2027`.
+- **Tests** (`tests/model_v2/test-lineup-carry.R`) check:
+  - the fade;
+  - that no carry, or a zero carry, leaves the sims identical;
+  - that the live construction equals the evaluated `carry` variant game for game.

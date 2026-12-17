@@ -119,6 +119,7 @@ test_that("a replayed round reproduces the p2_prod backtest and writes the v1 co
   expect_equal(nx$prob_home, nx$pb, tolerance = 1e-12)
   expect_equal(nx$pred_margin, nx$mb)
   expect_equal(nx$lineup_source, nx$sb)
+  expect_gt(r$log$carry_teams, 0)   # named teams' lineup term carried into the sims (on by default)
   for (f in c("AFLM_results.csv", "AFLM_predictions.csv", "AFLM_predictions_history_2026.csv",
               "AFLM_elo.csv", "AFLM_sims_combined.csv", "AFLM_sims_history.csv",
               "AFLM_home_away_ongoing.csv", "predictions.csv", "current_elo.csv", "AFLM.rds", "AFLM_sims.rds"))

@@ -193,6 +193,12 @@ Write-up: `docs/model-v2/phase3-sims-and-outputs.md`; generated tables:
   config) and the run log (`data_files/model_v2/logs/weekly_runs.csv`).
   Env: `V2_SIMS`, `V2_SHADOW=0`, `V2_LINEUPS`, `V2_OUT_DIR`.
 - `sims/check_replay.R`: the 2026 replay against the `p2_prod` / `p2_a` backtests.
+- Lineup carry (on in the weekly run, `V2_LINEUP_CARRY=0` turns it off): once
+  teams are named, each named team's lineup term is carried into its next 8
+  games in the sims with a linear fade (`lineup_carry_terms()`,
+  `simulate_season(carry = )`). Evaluated in `eval/lineup_carry_eval.R`,
+  `docs/model-v2/lineup-carry-results.md` (season-start sims log loss 0.4060 ->
+  0.4006 over 2017-2026).
 - Tests: `tests/model_v2/test-phase3.R` and `tests/model_v2/test-contract.R`
   (runs against `data_files/model_v2/processed-data/` or `V2_CONTRACT_DIR`).
 - `refresh_v2_data.R [season]`: append-only refresh of the season's caches
