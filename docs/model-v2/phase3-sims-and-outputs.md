@@ -303,3 +303,38 @@ Both pages render without errors against the end-of-replay 2026 state and the 20
    - set `MODEL_VERSION=v2` in `data_process.yaml`;
    - have `weekly_data_process.R` dispatch to `run_weekly_v2(v2_inputs_from_v1(dat$results, dat$fixture, season))` with the output folder set to `data_files/processed-data/` and `raw-data/`, keeping v1 in place;
    - roll back by flipping the flag.
+
+## 9. The switch (17 December 2026)
+
+v2 became the published model in the off-season, ahead of the plan's ~10 March date. Nothing was gained by waiting:
+
+- there are no games to compare v1 and v2 on until March;
+- Monash and Squiggle don't score anything until Round 1;
+- going live now gives three months for any problem to show up before it matters;
+- the shadow run in March would have produced exactly the same pre-season predictions.
+
+**How it works.**
+
+- `MODEL_VERSION: v2` in `data_process.yaml`. Rollback is setting it to `v1`.
+- `weekly_data_process.R` fetches and cleans the data as before and runs v1's Elo, whose columns are kept for games before 1990. When the flag is `v2`, it then hands `dat$results` and `dat$fixture` to `run_weekly_v2_live()` and skips v1's predictions, sims and saving.
+- v2 writes the live files: `processed-data/` and `raw-data/`, through `write_v2_outputs(raw_dir =)`.
+- Finals-week placeholder teams are dropped from the fixture before v2 sees it.
+- `weekly_monash_tips.R` uses `Margin.SD` for the gauss SD when it is there, and 40 otherwise.
+- `model_v2.yaml` skips its own weekly run while v2 is live, since the main run writes the shadow and run logs. The cache refresh and the v2 tests still run in it.
+- v2's `AFLM.rds`, `AFLM_sims.rds` and history files keep v1's structure, so v1 can read them after a rollback.
+- v2 doesn't write `AFLM_finals_sims.rds`. Nothing reads it; the last v1 copy stays in place.
+
+**Checked before the PR, end to end in a separate worktree, with the GitHub fitzRoy (1.9.0.9000) that the workflow installs:**
+
+1. The full pipeline with `MODEL_VERSION=v2` ran cleanly in about 3 minutes, including the live AFL fetches.
+2. The live data-integrity tests (`tests/run_tests.R`) pass on the v2-written files: 52 / 52.
+3. Every live file keeps v1's columns in order, with the same row counts and only the agreed extras.
+4. Both site data pages render from the v2-written `processed-data/`.
+5. The Monash gauss table gets SDs of 34-37 instead of 40.
+6. **Rollback:** running the pipeline again with `MODEL_VERSION=v1` on top of the v2-written files works. v1's outputs come back, and the live tests pass.
+
+**Rating scale (decided).** Keep 1500 + rating in points.
+
+- The difference between two teams' ratings is then their expected margin at a neutral ground. For example, Geelong 1522 against Essendon 1471 is about Geelong by 51. That is easy to explain on the site.
+- Stretching it to v1's spread (SD 24 against 16) would only make the numbers look familiar, and would break that reading.
+- The site shows ELO as a number and a change, with no fixed colour scale. Nothing on it depends on the spread.
