@@ -20,8 +20,10 @@
 #    (100 x points for / points against), then a random draw.
 # 4. Finals reuse the same simulator and the same perturbed strengths:
 #    - 2026 on: top 10 with the Wildcard round (7 v 10, 8 v 9), then
-#      QF 1 v 4, 2 v 3, EF 5 v (8/9 winner), 6 v (7/10 winner), SF, PF, GF
-#      (as scripts/weekly_data_process/5-finals_sims.R);
+#      QF 1 v 4, 2 v 3, EF 5 v (7/10 winner), 6 v (8/9 winner), SF, PF, GF.
+#      This is the bracket the 2026 finals were played to (Geelong, 5th,
+#      met Carlton, the 7 v 10 winner). The live v1 code
+#      (5-finals_sims.R) pairs the EFs the other way round;
 #    - before 2026: the top-8 system (QF 1 v 4, 2 v 3, EF 5 v 8, 6 v 7).
 #    The higher-ranked team is the home team at its home base; the Grand
 #    Final is at the M.C.G. A drawn final goes to a coin flip (extra time).
@@ -33,6 +35,7 @@
 # moments passed in (sr_predict_moments() with the travel table's lu_ columns).
 
 source(here::here("scripts", "model_v2", "utils.R"))
+source(here::here("scripts", "model_v2", "eval", "harness.R"))
 source(here::here("scripts", "model_v2", "eval", "models", "shots_ratings.R"))
 source(here::here("scripts", "model_v2", "data", "venues.R"))
 
@@ -239,7 +242,7 @@ simulate_finals <- function(rank, delta, pm_home, pm_gf, p, teams, season, done 
     for (i in 1:10) bump(pos[[i]], 1L)
     wc1 <- g(pos[[7]], pos[[10]]); wc2 <- g(pos[[8]], pos[[9]])
     q1h <- pos[[1]]; q1a <- pos[[4]]; q2h <- pos[[2]]; q2a <- pos[[3]]
-    e1h <- pos[[5]]; e1a <- wc2; e2h <- pos[[6]]; e2a <- wc1
+    e1h <- pos[[5]]; e1a <- wc1; e2h <- pos[[6]]; e2a <- wc2
   } else {
     q1h <- pos[[1]]; q1a <- pos[[4]]; q2h <- pos[[2]]; q2a <- pos[[3]]
     e1h <- pos[[5]]; e1a <- pos[[8]]; e2h <- pos[[6]]; e2a <- pos[[7]]

@@ -126,6 +126,10 @@ v2_lineup_feed <- function(matches, next_games, season, cutoff, mode = c("live",
                           matches$away_team[matches$season == season & !is.na(matches$result)]))
       vp$exp_roster <- lists[setdiff(names(lists), started)]
       log$roster_teams <- names(vp$exp_roster)
+      lastg <- pg %>% filter(played, team %in% names(vp$exp_roster)) %>% group_by(team) %>%
+        filter(date == max(date)) %>%
+        summarise(off = sum(!pid %in% vp$exp_roster[[first(team)]]), .groups = "drop")
+      log$roster_replaced <- setNames(lastg$off, lastg$team)
     }
     log$named_games <- length(unique(pg$game_id[pg$named & pg$game_id %in% next_games$game_id]))
     lf <- lineup_features_safe(pg, next_games, vp)
