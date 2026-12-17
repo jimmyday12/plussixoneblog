@@ -341,3 +341,30 @@ Rscript scripts/model_v2/eval/list_adjust_eval.R runs sims y2027 decide
 Rscript scripts/model_v2/eval/list_adjust_eval.R diag report          # ⚑ sweep, then list-adjustment-results.md
 Rscript tests/model_v2/run_tests.R
 ```
+
+## 11. Follow-up: carry the lineup term into the season sims
+
+**The question.** Game predictions already use the selected teams (B1). Can the season sims use the same thing?
+
+- Today the sims apply the lineup term only to the next round, and every later game is Layer A.
+- This follow-up carries each team's current lineup term into its remaining games.
+  - It uses production's chain and coefficients: named β 0.253, expected β 0.103, typical 22 over 8 games.
+  - It fades linearly over the team's next 8 games: weight 1 for the next game, then 7/8, and so on, reaching 0 at the 9th. By then the typical 22 is this season's lineups.
+- Nothing is tuned.
+
+**Pre-registration.** This was committed before the run, in `scripts/model_v2/eval/lineup_carry_eval.R`.
+
+- **Variants**, all on the 2017-2026 validation (cut-offs at season start and after rounds 6, 12 and 18; 4,000 sims; the same seeds as `validate_sims()`):
+
+| variant | lineup term in the sims |
+|---|---|
+| `none` | none: Layer A in every game (the stored production validation) |
+| `next` | next round only, weight 1 (what the live weekly run does) |
+| `carry` | carried with the 8-game fade, chain named > expected |
+| `carry_exp` | carried, expected level only. At season start the expected 22 gets the Round 1 list check (departed players replaced by a replacement-level player): what is known before teams are named. |
+
+- **Rule:** season-start cut-off, pooled mean log loss over top 8, top 4 and premiership, with a by-season bootstrap (B = 5,000, seed 2027, 90%).
+  - `carry` against `next`: **promising** (worth a 2027 shadow log) if Δ < 0; a **case for the production sims** if the upper bound is also < 0.
+  - `carry_exp` against `none` is judged the same way.
+- Brier, the other cut-offs and the wins error are reported, not ruled on.
+- **Caveat:** historical named lineups are the teams that played, so `next` and `carry` are slightly optimistic.
