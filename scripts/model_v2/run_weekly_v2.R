@@ -224,6 +224,7 @@ run_weekly_v2 <- function(inp, out_dir = Sys.getenv("V2_OUT_DIR", V2_OUT_DIR), n
   res_max <- results %>% filter(Season == max(Season)) %>% arrange(Game)
   teams <- sr$teams %||% sort(unique(c(played$home_team, played$away_team)))
   o <- list(results = results, elo = elo, predictions = preds, sims = sr, season = S,
+            od = v2_attack_defence(rh, results),
             current_round = current_round, sims_round = v1_last_round(res_max),
             form = v2_form(played %>% filter(!is_final), teams),
             ongoing = any(!up$is_final), season_complete = season_complete, updated = now,
