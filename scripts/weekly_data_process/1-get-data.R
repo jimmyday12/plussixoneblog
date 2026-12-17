@@ -204,7 +204,26 @@ if(fixture_bug) fixture$Round.Number = fixture$Round.Number - 1
 cli::cli_progress_step("Fetching AFL Tables Results")
 
 seasons <- 1897:season
-results <- fetch_results_afltables(seasons, NULL)
+# AFL Tables sometimes times out (17 Dec 2026 run failed this way), so try a
+# few times with a pause before giving up and failing the run.
+results <- NULL
+afltables_tries <- 3
+for (attempt in seq_len(afltables_tries)) {
+  results <- tryCatch(
+    fetch_results_afltables(seasons, NULL),
+    error = function(e) {
+      cli::cli_alert_warning(
+        "AFL Tables fetch failed (attempt {attempt} of {afltables_tries}): {conditionMessage(e)}"
+      )
+      NULL
+    }
+  )
+  if (!is.null(results)) break
+  if (attempt < afltables_tries) Sys.sleep(60)
+}
+if (is.null(results)) {
+  cli::cli_abort("Could not fetch AFL Tables results after {afltables_tries} attempts.")
+}
 
 ## Check which seasons have openeing round
 cli::cli_progress_step("Checking for opening round")
