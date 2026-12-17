@@ -157,7 +157,7 @@ run_weekly_v2 <- function(inp, out_dir = Sys.getenv("V2_OUT_DIR", V2_OUT_DIR), n
                           n_sims = as.integer(Sys.getenv("V2_SIMS", "10000")),
                           lineup_mode = Sys.getenv("V2_LINEUPS", if (inp$mode == "replay") "cache" else "live"),
                           shadow = Sys.getenv("V2_SHADOW", "1") != "0", lists = NULL,
-                          shadow_path = NULL) {
+                          shadow_path = NULL, log_path = file.path(V2_LOG_DIR, "weekly_runs.csv")) {
   t0 <- Sys.time()
   p <- v2_prod_params()
   S <- inp$season
@@ -239,8 +239,8 @@ run_weekly_v2 <- function(inp, out_dir = Sys.getenv("V2_OUT_DIR", V2_OUT_DIR), n
                      lineup_flags = sum(nzchar(feed$log$lineup_check$flag %||% character(0))),
                      sims = if (is.null(sr)) 0L else sr$n_sims, strength_sd = sr$sd %||% NA_real_,
                      seconds = round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1)))
-  dir.create(V2_LOG_DIR, showWarnings = FALSE, recursive = TRUE)
-  lp <- file.path(V2_LOG_DIR, "weekly_runs.csv")
+  lp <- log_path
+  dir.create(dirname(lp), showWarnings = FALSE, recursive = TRUE)
   lr <- as_tibble(lapply(log, function(x) if (length(x) == 1) x else paste(x, collapse = ";")))
   if (file.exists(lp)) lr <- bind_rows(read_csv(lp, show_col_types = FALSE, col_types = cols(.default = col_character())),
                                        lr %>% mutate(across(everything(), as.character)))

@@ -110,7 +110,8 @@ test_that("a replayed round reproduces the p2_prod backtest and writes the v1 co
   m <- read_cache(v2_data_dir("matches.parquet"))
   rk <- m$round_key[m$season == 2026 & m$round_number == 10][1]
   inp <- v2_inputs_replay(2026, rk, m)
-  r <- suppressMessages(run_weekly_v2(inp, out_dir = out, n_sims = 200, shadow = FALSE, lineup_mode = "cache"))
+  r <- suppressMessages(run_weekly_v2(inp, out_dir = out, n_sims = 200, shadow = FALSE, lineup_mode = "cache",
+                                      log_path = file.path(out, "runs.csv")))
   b <- read_cache(v2_data_dir("backtests", "shots_p2_prod.parquet"))
   nx <- r$pred %>% filter(game_id %in% m$game_id[m$round_key == rk]) %>%
     inner_join(b %>% select(game_id, pb = prob_home, mb = pred_margin, sb = lineup_source), by = "game_id")
@@ -133,7 +134,8 @@ test_that("after the Grand Final the run writes results and ratings only (season
   inp <- list(matches = m, travel = load_travel(), results_v1 = aflm,
               fixture_v1 = aflm[0, c("Season", "Game", "Date", "Round.Number", "Venue", "Home.Team", "Away.Team")],
               season = 2026, mode = "replay")
-  r <- suppressMessages(run_weekly_v2(inp, out_dir = out, n_sims = 100, shadow = FALSE, lineup_mode = "none"))
+  r <- suppressMessages(run_weekly_v2(inp, out_dir = out, n_sims = 100, shadow = FALSE, lineup_mode = "none",
+                                      log_path = file.path(out, "runs.csv")))
   expect_null(r$sims); expect_null(r$predictions)
   for (f in c("AFLM_results.csv", "AFLM_elo.csv", "current_elo.csv", "AFLM.rds"))
     expect_true(file.exists(file.path(out, f)), label = f)
