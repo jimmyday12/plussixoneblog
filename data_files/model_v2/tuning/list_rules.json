@@ -1,0 +1,55 @@
+{
+  "definition": "best22",
+  "config": "ls_best22",
+  "beta_list": -0.2,
+  "ll_2013_2016": {
+    "best22": 0.53205326,
+    "change": 0.53612457,
+    "production": 0.53650895,
+    "layer_a": 0.54843316
+  },
+  "boot_vs_prod": {
+    "games": 827,
+    "gain": 0.0044557,
+    "lo": 0.00042435,
+    "hi": 0.00838919,
+    "gain_bits": 5.31613174,
+    "adopt": true
+  },
+  "lt_pass": true,
+  "alt": {
+    "definition": "change",
+    "boot_vs_prod": {
+      "games": 827,
+      "gain": 0.00038438,
+      "lo": -0.00094311,
+      "hi": 0.00170049,
+      "gain_bits": 0.45861136,
+      "adopt": false
+    }
+  },
+  "diag_layer_a": {
+    "best22": {
+      "games": 827,
+      "gain": 0.00133846,
+      "lo": -0.00125158,
+      "hi": 0.00384241,
+      "gain_bits": 1.59693306,
+      "adopt": false
+    },
+    "change": {
+      "games": 827,
+      "gain": 6.24936215e-06,
+      "lo": -0.00015485,
+      "hi": 0.0001628,
+      "gain_bits": 0.00745617,
+      "adopt": false
+    }
+  },
+  "beta_layer_a": {
+    "best22": -0.1260545,
+    "change": -0.01353889
+  },
+  "rule": "LD: lower 2013-2016 log loss; LT: 10% quantile of the round-block bootstrap mean per-game log-loss gain over production (2013-2016, B = 5000) > 0",
+  "written": "2026-12-17"
+}
