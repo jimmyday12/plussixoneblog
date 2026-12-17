@@ -161,3 +161,37 @@ Write-up: `docs/model-v2/phase2-layer-b.md`; generated tables:
   `tuning/v2_production.json`), the pre-registered 2027 shadow configs
   (`SHADOW_2027`) and decision rules (`shadow_midseason()`,
   `shadow_end_of_season()`); see `docs/model-v2/phase2-preregistration-2027.md`.
+
+## Phase 3: season sims, output contract, the v2 weekly run
+
+Write-up: `docs/model-v2/phase3-sims-and-outputs.md`; generated tables:
+`docs/model-v2/phase3-sims-results.md`.
+
+- `sims/season_sims.R`: `v2_engine()` (the production pass, advanced
+  incrementally), `simulate_season()` (strengths drawn once per sim from the
+  model's rating uncertainty, every remaining game's goals and behinds from the
+  production score simulator `sim_scores()`, ladder by premiership points then
+  percentage, finals with the wildcard round from 2026 and the top-8 system
+  before), `sims_at_cutoff()`. `v2_prod_params()` reads
+  `tuning/v2_production.json`.
+- `sims/validate_sims.R [fit] [validate] [replay] [report]`: the strength
+  uncertainty fit (2000-2016, `tuning/sims_strength.json`), calibration of
+  top-8 / top-4 / minor premiership / premiership over 2017-2026 cut-offs,
+  the 2026 sims replay, and `phase3-sims-results.md`. Outputs in
+  `data_files/model_v2/sims/`.
+- `sims/outputs.R`: the v1 output contract (same files and columns; extras
+  `Home.Score.Pred`, `Away.Score.Pred`, `Margin.SD`, `Lineup.Source`, real
+  `Perc`), the rating history behind the "ELO" columns (1500 + rating in
+  points of margin), and `monash_table_v2()` (gauss SD = `Margin.SD`).
+- `data/lineup_feed.R`: Layer B production feed (`fetch_player_stats_afl`,
+  `fetch_lineup_afl`, `lineup_features_safe()`), the Round 1 list check
+  (`exp_roster` in `lineups.R`, off by default) and the SUB / INT / EMERG
+  checks. Never fails: any error gives Layer A.
+- `run_weekly_v2.R [live | replay <season> [round]]`: the weekly run into
+  `data_files/model_v2/processed-data/`, with the shadow log
+  (`data_files/model_v2/shadow/weekly_<season>.csv`, every `SHADOW_2027`
+  config) and the run log (`data_files/model_v2/logs/weekly_runs.csv`).
+  Env: `V2_SIMS`, `V2_SHADOW=0`, `V2_LINEUPS`, `V2_OUT_DIR`.
+- `sims/check_replay.R`: the 2026 replay against the `p2_prod` / `p2_a` backtests.
+- Tests: `tests/model_v2/test-phase3.R` and `tests/model_v2/test-contract.R`
+  (runs against `data_files/model_v2/processed-data/` or `V2_CONTRACT_DIR`).

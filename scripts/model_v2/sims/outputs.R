@@ -135,7 +135,10 @@ v2_update_pred_history <- function(path, preds, results, game_dat, current_round
   new <- preds %>% mutate(Predicted_Round = current_round, Predicted_At = predicted_at,
                           Time = as.character(Time)) %>% bind_rows(cur)
   if (!file.exists(path)) { write_csv(new, path); return(invisible(new)) }
-  ex <- read_csv(path, show_col_types = FALSE)
+  ex <- read_csv(path, show_col_types = FALSE, guess_max = 1e5,
+                 col_types = cols(Day = col_character(), Time = col_character(),
+                                  Predicted_At = col_character(), Result = col_character(),
+                                  Lineup.Source = col_character(), .default = col_guess()))
   if (!nrow(ex)) { write_csv(new, path); return(invisible(new)) }
   for (nm in setdiff(c("Lineup.Source"), names(ex))) ex[[nm]] <- NA_character_
   ex <- ex %>% mutate(Time = as.character(Time), Predicted_At = as.character(Predicted_At),

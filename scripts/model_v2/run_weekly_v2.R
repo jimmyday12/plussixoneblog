@@ -53,6 +53,16 @@ v1_venue_exp <- function(gd) {
   long
 }
 
+# v1's "current round": the Round of the season's last completed game. The
+# 2026 Wildcard games have Round NA in AFLM.rds (a live-data quirk), which
+# would make the predictions-history key NA and drop every earlier snapshot,
+# so an NA round counts as one after the last numbered round.
+v1_last_round <- function(res) {
+  r <- last(res$Round)
+  if (is.na(r)) r <- max(c(res$Round, 0), na.rm = TRUE) + 1
+  r
+}
+
 # ── Inputs ───────────────────────────────────────────────────────────────────
 # results: completed games in v1's schema; fixture: unplayed games (Season,
 # Game, Date, Round.Number, Venue, Home.Team, Away.Team[, Round.Type]).
@@ -205,11 +215,11 @@ run_weekly_v2 <- function(inp, out_dir = Sys.getenv("V2_OUT_DIR", V2_OUT_DIR), n
   elo <- v2_elo_long(results)
   preds <- if (!is.null(pred)) v2_predictions_table(inp$fixture_v1, pred) else NULL
   res_S <- results %>% filter(Season == S) %>% arrange(Game)
-  current_round <- if (nrow(res_S)) last(res_S$Round) else 0
+  current_round <- if (nrow(res_S)) v1_last_round(res_S) else 0
   res_max <- results %>% filter(Season == max(Season)) %>% arrange(Game)
   teams <- sr$teams %||% sort(unique(c(played$home_team, played$away_team)))
   o <- list(results = results, elo = elo, predictions = preds, sims = sr, season = S,
-            current_round = current_round, sims_round = last(res_max$Round),
+            current_round = current_round, sims_round = v1_last_round(res_max),
             form = v2_form(played %>% filter(!is_final), teams),
             ongoing = any(!up$is_final), season_complete = season_complete, updated = now,
             game_dat = bind_rows(inp$results_v1 %>% select(Game, Season, Round.Number, Home.Team, Away.Team),
@@ -256,8 +266,8 @@ replay_season_v2 <- function(season, rounds = NULL, ...) {
 if (sys.nframe() == 0) {
   a <- commandArgs(trailingOnly = TRUE)
   if (!length(a) || a[1] == "live") {
-    run_weekly_v2(v2_inputs_live())
+    invisible(run_weekly_v2(v2_inputs_live()))
   } else if (a[1] == "replay") {
-    replay_season_v2(as.integer(a[2]), if (length(a) > 2) as.integer(a[-(1:2)]) else NULL)
+    invisible(replay_season_v2(as.integer(a[2]), if (length(a) > 2) as.integer(a[-(1:2)]) else NULL))
   }
 }
