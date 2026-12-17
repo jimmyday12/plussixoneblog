@@ -81,6 +81,14 @@
 # Each game degrades named -> expected -> none when a level is missing
 # (sr_lineup_term), and any error gives "none". The pass (ratings) never
 # sees L: Layer A is earned with the lineups that actually played.
+# ── Pre-season list adjustment ──
+# list_adj = "best22" / "change": at each season rollover, after the carry,
+# every team's A and D move by beta_list x ΔList / 2, ΔList = value of its
+# best 22 from the new season's list minus its typical 22 late last season
+# ("best22") or minus the best 22 of last season's list ("change"); rating
+# points, centred over the season's clubs (models/list_adjust.R). Applied in the pass
+# and at prediction time by sr_list_shift(), so both see the same ratings.
+# Off (list_adj = "none" or beta_list = 0) the ratings are untouched.
 # Margin stretch: at prediction time only, the expected shot margin is
 # multiplied by `stretch` and the expected total kept (the pass, and so the
 # ratings, are unchanged). On 2000-2016 the actual margin regresses on the
@@ -149,7 +157,12 @@ SR_PARAMS <- list(
   beta_lu       = 0,         # shots per rating point of (L_home - L_away), named lineups
   beta_lu_exp   = NA,        # the same for the expected-lineup level (NA: beta_lu)
   lu_n          = 8,         # typical-22 window (games); lineup columns lu_*_<n>_h/_a
-  lu_cap        = Inf        # |L_home - L_away| is clamped to this (rating points)
+  lu_cap        = Inf,       # |L_home - L_away| is clamped to this (rating points)
+  # Pre-season list adjustment (defaults reproduce Phase 2; list-adjustment.md)
+  list_adj      = "none",    # "none", "best22" or "change": shift ratings at the season rollover
+  beta_list     = 0,         # shots of margin per rating point of the club's ΔList
+  list_delta    = NULL       # named vector "season|team" -> ΔList (NULL: the cached
+                             # list_deltas.parquet, loaded when list_adj != "none")
 )
 
 sr_params <- function(...) modifyList(SR_PARAMS, list(...))
@@ -465,9 +478,37 @@ sr_vpv_value <- function(st, p, t, vi, si) {
   uv
 }
 
-sr_regress <- function(st, p, season) {
+# Pre-season list shift of the ratings into `season` (list_adj, beta_list,
+# list_delta). Teams without a ΔList for the season are not moved.
+sr_list_on <- function(p) (p$list_adj %||% "none") != "none" && (p$beta_list %||% 0) != 0
+sr_list_shift <- function(att, def, p, season, team_names) {
+  if (!sr_list_on(p) || is.null(team_names) || is.null(p$list_delta)) return(list(att = att, def = def))
+  n <- min(length(att), length(team_names))
+  x <- unname(p$list_delta[paste(season, team_names[seq_len(n)], sep = "|")])
+  x[is.na(x)] <- 0
+  sh <- p$beta_list * x / 2
+  att[seq_len(n)] <- att[seq_len(n)] + sh; def[seq_len(n)] <- def[seq_len(n)] + sh
+  list(att = att, def = def)
+}
+
+# Column of list_deltas.parquet for each list_adj definition.
+ls_column <- function(type) switch(type, best22 = "dlist", change = "dchange",
+                                   stop("unknown list_adj ", type))
+
+# The cached ΔList table as the named vector the model takes, when needed.
+sr_list_resolve <- function(p) {
+  if ((p$list_adj %||% "none") != "none" && is.null(p$list_delta)) {
+    ld <- read_cache(v2_data_dir("list_deltas.parquet"))
+    p$list_delta <- setNames(ld[[ls_column(p$list_adj)]], paste(ld$season, ld$team, sep = "|"))
+  }
+  p
+}
+
+sr_regress <- function(st, p, season, team_names = NULL) {
   if (!is.na(st$season) && season > st$season) {
     st$att <- st$att * p$carry; st$def <- st$def * p$carry
+    sh <- sr_list_shift(st$att, st$def, p, season, team_names)
+    st$att <- sh$att; st$def <- sh$def
     st$catt <- st$catt * p$carry; st$cdef <- st$cdef * p$carry
     st <- sr_rollover_1b(st, p)
     st <- sr_rollover_1c(st, p, season)
@@ -519,11 +560,13 @@ sr_process <- function(st, f, idx, p, team_names) {
     colnames(wl) <- SR_WLOG_COLS
   }
   prof <- mu_profile(f, p, idx)
+  list_on <- sr_list_on(p)
   for (j in seq_along(idx)) {
     i <- idx[j]
     s <- f$season[i]
     if (!is.na(season) && s > season) {
       att <- att * p$carry; def <- def * p$carry
+      if (list_on) { sh <- sr_list_shift(att, def, p, s, team_names); att <- sh$att; def <- sh$def }
       catt <- catt * p$carry; cdef <- cdef * p$carry
       if (use_vpv && p$vpv_decay != 1) {
         Sv <- Sv * p$vpv_decay; Nv <- Nv * p$vpv_decay
@@ -686,7 +729,7 @@ sr_predict_moments <- function(st, f, idx, p, team_names) {
   if (length(idx) == 0) return(NULL)
   s <- max(f$season[idx])
   st <- sr_grow(st, max(c(f$h[idx], f$a[idx])))
-  st <- sr_regress(st, p, s)
+  st <- sr_regress(st, p, s, team_names)
   st <- sr_init_teams(st, p, c(f$h[idx], f$a[idx]), team_names)
   h <- f$h[idx]; a <- f$a[idx]; len <- f$len[idx]
   vpv <- if (p$vpv == "none") numeric(length(idx)) else if (p$vpv == "home_away") {
@@ -845,7 +888,7 @@ apply_temperature <- function(prob, temp) {
 shots_ratings_model <- function(params = SR_PARAMS, name = "Shots ratings",
                                 travel = NULL, samples = TRUE,
                                 keep_samples = TRUE) {
-  p <- modifyList(SR_PARAMS, params)
+  p <- sr_list_resolve(modifyList(SR_PARAMS, params))
   travel <- travel %||% load_travel()
   teams <- character(0)
   team_index <- function(x) {
@@ -931,7 +974,7 @@ sr_prepare <- function(matches, travel = NULL, start_season = 1990) {
 }
 
 sr_fast_backtest <- function(prep, params, seasons = 2000:2016) {
-  p <- modifyList(SR_PARAMS, params)
+  p <- sr_list_resolve(modifyList(SR_PARAMS, params))
   f <- prep$f
   st <- sr_new_state(length(prep$teams))
   done <- 0L

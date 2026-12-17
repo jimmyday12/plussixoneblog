@@ -30,6 +30,8 @@
 #    Finals already played are taken as played: a bracket game whose two
 #    teams have met in a completed final this season uses that result.
 #
+# A pre-season list adjustment (list_adj, off in production) is in the ratings
+# themselves (sr_regress / sr_process), so every simulated game sees it.
 # Future rounds have no lineups, so they get level (iii) (Layer A). Only the
 # next round can carry the named / expected lineup term, through the
 # moments passed in (sr_predict_moments() with the travel table's lu_ columns).
@@ -56,7 +58,7 @@ v2_prod_params <- function(path = V2_PRODUCTION_JSON) {
 # sr_process() over the history (season >= start_season), cached so a longer
 # history only processes the new games.
 v2_engine <- function(params, travel) {
-  p <- modifyList(SR_PARAMS, params)
+  p <- sr_list_resolve(modifyList(SR_PARAMS, params))
   e <- new.env()
   e$p <- p; e$travel <- travel; e$teams <- character(0)
   e$ids <- integer(0); e$state <- NULL

@@ -82,9 +82,10 @@ season_outcomes <- function(m, s) {
 }
 
 validate_sims <- function(seasons = VAL_SEASONS, cuts = VAL_CUTS, n_sims = 4000,
-                          uncertainty = TRUE, label = "main") {
+                          uncertainty = TRUE, label = "main", params = NULL) {
   m <- read_cache(v2_data_dir("matches.parquet"))
-  e <- v2_engine(modifyList(v2_prod_params(), list(lineup = "none")), load_travel())
+  # params: another configuration to validate (e.g. the list adjustment); default production
+  e <- v2_engine(modifyList(params %||% v2_prod_params(), list(lineup = "none")), load_travel())
   out <- list()
   for (s in seasons) {
     oc <- season_outcomes(m, s)
