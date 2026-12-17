@@ -1,0 +1,8 @@
+{
+  "a": 10.66498533,
+  "b": -0.0346321,
+  "seasons": [2000, 2016],
+  "n_cutoffs": 352,
+  "written": "2026-12-17",
+  "note": "sd^2 (shots of margin) = a + b x mean H&A games left per team; fitted on 2000-2016"
+}

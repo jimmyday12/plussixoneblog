@@ -1,0 +1,37 @@
+{
+  "config": "vpv_venue",
+  "base": "combined",
+  "fixed": {
+    "venue": "both",
+    "vpv": "venue"
+  },
+  "tuned": {
+    "k": 0.09949758,
+    "carry": 0.602753,
+    "expansion": 4.82684637,
+    "mu_alpha": 0.00131938,
+    "var_scale": 0.83701887,
+    "k_final": 1.54231894,
+    "hga": 0.48780611,
+    "b_km": 0.3687989,
+    "b_tz": 0.50934838,
+    "b_rest": -0.08503212,
+    "v_exp": 0.87779512,
+    "conv_team_w": 0.64816908,
+    "conv_team_alpha": 0.02807308,
+    "vpv_w": 0,
+    "vpv_n0": 12.12108659,
+    "vpv_decay": 0.80134673
+  },
+  "objective": "log_loss",
+  "objective_value": 0.56977369,
+  "start_objective": 0.56987106,
+  "log_loss": 0.56977369,
+  "score_rmse": 24.54388151,
+  "start_loss": 0.56987106,
+  "evals": 365,
+  "convergence": 0,
+  "message": "CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH",
+  "minutes": 4.48001386,
+  "seasons": [2000, 2016]
+}

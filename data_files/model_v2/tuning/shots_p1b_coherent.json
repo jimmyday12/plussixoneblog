@@ -1,0 +1,97 @@
+{
+  "config": "p1b_coherent",
+  "base": "p1b_final",
+  "fixed": {
+    "venue": "both",
+    "vpv": "state",
+    "mu_alpha": 0.03224563,
+    "mu_reset": 0.32427785,
+    "conv_alpha": 0.00092042,
+    "tail_mix": "none",
+    "k": 0.09455323,
+    "carry": 0.60808779,
+    "expansion": 4.64335541,
+    "k_final": 1.58068452,
+    "hga": 0.4731482,
+    "b_km": 0.37692664,
+    "b_tz": 0.5345224,
+    "b_rest": -0.08339522,
+    "v_exp": 0.88898149,
+    "conv_team_w": 0.65361242,
+    "conv_team_alpha": 0.02776035,
+    "vpv_w": 0.12939351,
+    "vpv_n0": 0.5,
+    "vpv_decay": 0.3
+  },
+  "tuned": {
+    "stretch": 1.11690002,
+    "var_scale": 1.0946193
+  },
+  "objective": "alternating: stretch on log_loss, var_scale on score_logdens",
+  "objective_value": 0.56931407,
+  "log_loss": 0.56931407,
+  "score_rmse": 24.37334889,
+  "score_logdens": 9.19919819,
+  "margin_mae": 29.44614564,
+  "history": [
+    {
+      "round": 1,
+      "param": "stretch",
+      "value": 1.02283018,
+      "objective": "log_loss",
+      "value_obj": 0.5692494
+    },
+    {
+      "round": 1,
+      "param": "var_scale",
+      "value": 1.0942353,
+      "objective": "score_logdens",
+      "value_obj": 9.19819638
+    },
+    {
+      "round": 2,
+      "param": "stretch",
+      "value": 1.11674734,
+      "objective": "log_loss",
+      "value_obj": 0.56931394
+    },
+    {
+      "round": 2,
+      "param": "var_scale",
+      "value": 1.09461363,
+      "objective": "score_logdens",
+      "value_obj": 9.19919282
+    },
+    {
+      "round": 3,
+      "param": "stretch",
+      "value": 1.1168978,
+      "objective": "log_loss",
+      "value_obj": 0.56931407
+    },
+    {
+      "round": 3,
+      "param": "var_scale",
+      "value": 1.09461922,
+      "objective": "score_logdens",
+      "value_obj": 9.19919812
+    },
+    {
+      "round": 4,
+      "param": "stretch",
+      "value": 1.11690002,
+      "objective": "log_loss",
+      "value_obj": 0.56931407
+    },
+    {
+      "round": 4,
+      "param": "var_scale",
+      "value": 1.0946193,
+      "objective": "score_logdens",
+      "value_obj": 9.19919819
+    }
+  ],
+  "minutes": 1.30797086,
+  "evals": null,
+  "seasons": [2000, 2016]
+}

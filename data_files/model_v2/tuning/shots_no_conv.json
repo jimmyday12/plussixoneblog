@@ -1,0 +1,26 @@
+{
+  "config": "no_conv",
+  "fixed": {
+    "venue": "travel",
+    "conv_layer": false
+  },
+  "tuned": {
+    "k": 0.08520452,
+    "carry": 0.57822038,
+    "expansion": 4.89507513,
+    "mu_alpha": 0.00345935,
+    "var_scale": 0.95917553,
+    "k_final": 1.59649771,
+    "hga": 0.98607778,
+    "b_km": 1.21225671,
+    "b_tz": -0.21504313,
+    "b_rest": -0.08383463
+  },
+  "start_loss": 0.58068112,
+  "log_loss": 0.57203261,
+  "evals": 610,
+  "convergence": 0,
+  "message": "CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH",
+  "minutes": 7.52080886,
+  "seasons": [2000, 2016]
+}

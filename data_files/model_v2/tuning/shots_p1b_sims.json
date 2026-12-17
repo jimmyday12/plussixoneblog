@@ -1,0 +1,41 @@
+{
+  "config": "p1b_sims",
+  "base": "p1b_final",
+  "fixed": {
+    "venue": "both",
+    "vpv": "state",
+    "mu_alpha": 0.03224563,
+    "mu_reset": 0.32427785,
+    "conv_alpha": 0.00092042,
+    "tail_mix": "none",
+    "k": 0.09455323,
+    "carry": 0.60808779,
+    "expansion": 4.64335541,
+    "k_final": 1.58068452,
+    "hga": 0.4731482,
+    "b_km": 0.37692664,
+    "b_tz": 0.5345224,
+    "b_rest": -0.08339522,
+    "v_exp": 0.88898149,
+    "conv_team_w": 0.65361242,
+    "conv_team_alpha": 0.02776035,
+    "vpv_w": 0.12939351,
+    "vpv_n0": 0.5,
+    "vpv_decay": 0.3
+  },
+  "tuned": {
+    "var_scale": 1.09544102
+  },
+  "objective": "score_logdens",
+  "objective_value": 9.19863481,
+  "start_objective": 9.21255329,
+  "log_loss": 0.57038125,
+  "score_rmse": 24.37941302,
+  "score_logdens": 9.19863481,
+  "start_loss": null,
+  "evals": 16,
+  "convergence": 0,
+  "message": "CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH",
+  "minutes": 0.28518093,
+  "seasons": [2000, 2016]
+}

@@ -1,0 +1,43 @@
+{
+  "config": "hga_scale",
+  "base": "p1b_final",
+  "fixed": {
+    "venue": "both",
+    "vpv": "state",
+    "mu_alpha": 0.03224563,
+    "mu_reset": 0.32427785,
+    "conv_alpha": 0.00092042,
+    "tail_mix": "none"
+  },
+  "tuned": {
+    "k": 0.09449338,
+    "carry": 0.605909,
+    "expansion": 4.83541653,
+    "var_scale": 0.82959262,
+    "k_final": 1.575813,
+    "hga": 0.48021226,
+    "b_km": 0.37780949,
+    "b_tz": 0.52842131,
+    "b_rest": -0.08367258,
+    "v_exp": 0.88265181,
+    "conv_team_w": 0.64454602,
+    "conv_team_alpha": 0.02826934,
+    "vpv_w": 0.12963628,
+    "vpv_n0": 0.5,
+    "vpv_decay": 0.3,
+    "hga_scale_alpha": 0,
+    "hga_scale_reset": 0
+  },
+  "objective": "log_loss",
+  "objective_value": 0.56929824,
+  "start_objective": 0.56987237,
+  "log_loss": 0.56929824,
+  "score_rmse": 24.3780011,
+  "score_logdens": 9.21301861,
+  "start_loss": 0.56987237,
+  "evals": 1157,
+  "convergence": 0,
+  "message": "CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH",
+  "minutes": 20.55181207,
+  "seasons": [2000, 2016]
+}

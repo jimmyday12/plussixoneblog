@@ -1,0 +1,26 @@
+{
+  "config": "points",
+  "fixed": {
+    "venue": "travel",
+    "unit": "points"
+  },
+  "tuned": {
+    "k": 0.06603453,
+    "carry": 0.49519732,
+    "expansion": 15.42202456,
+    "mu_alpha": 0.01,
+    "var_scale": 0.65293115,
+    "k_final": 0.60177658,
+    "hga": 3.38243252,
+    "b_km": 4.56965264,
+    "b_tz": -0.95203678,
+    "b_rest": -0.32188718
+  },
+  "start_loss": 0.58867237,
+  "log_loss": 0.57543675,
+  "evals": 631,
+  "convergence": 0,
+  "message": "CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH",
+  "minutes": 8.66215781,
+  "seasons": [2000, 2016]
+}
