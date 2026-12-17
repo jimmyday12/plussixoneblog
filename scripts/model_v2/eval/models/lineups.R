@@ -53,7 +53,8 @@ LU_PARAMS <- list(
   r      = 8,      # replacement rate (rating points per full game)
   e_new  = 0.8,    # expected TOG share of a player with no history
   e_sub  = 0.3,    # expected TOG share of a named substitute
-  typ_ns = c(4, 8, 16)   # typical-22 windows computed (N >= 4, see phase1c §12)
+  typ_ns = c(4, 8, 16),  # typical-22 windows computed (N >= 4, see phase1c §12)
+  exp_roster = NULL      # production only: list team -> current list (see lu_side_features)
 )
 LU_MIN_NAMED <- 18
 LU_GROUPS <- c("key", "ruck", "mid", "gen")
@@ -189,7 +190,18 @@ lu_side_features <- function(state, team, named, vp) {
     e
   }
   last <- h[[length(h)]]
-  vexp <- val(last$pid, ew(last$pid))
+  # Production data fix (Phase 3, off by default): vp$exp_roster is a named
+  # list team -> player ids on the team's current list. Players in the last
+  # game who are not on it (retired, delisted, traded) are replaced by a
+  # replacement-level player (no history: rate r, share e_new) in the
+  # expected 22 only. The typical 22 and the named level are unchanged.
+  lpid <- last$pid
+  roster <- vp$exp_roster[[team]]
+  if (!is.null(roster)) {
+    gone <- !lpid %in% roster
+    lpid[gone] <- paste0("__replacement_", seq_len(sum(gone)))
+  }
+  vexp <- val(lpid, ew(lpid))
   typ <- lapply(ns, function(N) {
     g <- h[max(1, length(h) - N + 1):length(h)]
     rowMeans(vapply(g, function(x) val(x$pid, pmax(x$tog, 0)), numeric(2 + length(LU_GROUPS))))
