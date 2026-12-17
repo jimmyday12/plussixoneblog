@@ -510,7 +510,10 @@ resolve_config <- function(config) {
     cfg$fixed$tail_mix <- choose_dist()
     if (cfg$fixed$tail_mix == "none") cfg$tune$tail_shape <- NULL
   }
-  base <- if (!is.null(cfg$base)) tuned_params(cfg$base) else list()
+  # base_params (a function) starts from a parameter list that isn't a tuned
+  # config, e.g. the fixed production config (list adjustment, list_adjust_eval.R)
+  base <- if (is.function(cfg$base_params)) cfg$base_params() else
+    if (!is.null(cfg$base)) tuned_params(cfg$base) else list()
   cfg$fixed <- modifyList(base, cfg$fixed %||% list())
   # start re-tuned parameters from the base's values, inside the bounds
   for (nm in intersect(names(cfg$tune), names(base))) {

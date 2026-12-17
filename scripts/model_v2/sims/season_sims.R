@@ -30,6 +30,10 @@
 #    Finals already played are taken as played: a bracket game whose two
 #    teams have met in a completed final this season uses that result.
 #
+# A pre-season list adjustment (list_adj, off in production) is in the ratings
+# themselves (sr_regress / sr_process), so every simulated game sees it.
+# Once teams are named, the named lineup term is also carried into each
+# team's next 8 games, fading (lineup_carry_terms(), on in the weekly run).
 # Future rounds have no lineups, so they get level (iii) (Layer A). Only the
 # next round can carry the named / expected lineup term, through the
 # moments passed in (sr_predict_moments() with the travel table's lu_ columns).
@@ -56,7 +60,7 @@ v2_prod_params <- function(path = V2_PRODUCTION_JSON) {
 # sr_process() over the history (season >= start_season), cached so a longer
 # history only processes the new games.
 v2_engine <- function(params, travel) {
-  p <- modifyList(SR_PARAMS, params)
+  p <- sr_list_resolve(modifyList(SR_PARAMS, params))
   e <- new.env()
   e$p <- p; e$travel <- travel; e$teams <- character(0)
   e$ids <- integer(0); e$state <- NULL
@@ -260,6 +264,43 @@ simulate_finals <- function(rank, delta, pm_home, pm_gf, p, teams, season, done 
   stage
 }
 
+# ── Lineup term carried into later rounds ────────────────────────────────────
+# Once teams are named, each named team's lineup term b_t = beta_lu x L_named
+# (shots) is carried into its remaining H&A games with a linear fade: its k-th
+# remaining game gets weight max(0, 1 - (k - 1) / LINEUP_CARRY_N), so it is gone
+# by the 9th, when the typical 22 is this season's lineups. Game term =
+# b_home w_home - b_away w_away, added to the venue term. Games in `skip` (the
+# next round, which already carries production's own lineup term through
+# mo_next) get nothing extra. A team that isn't named carries nothing: the
+# expected 22 is not carried (it didn't help, list-adjustment.md §11).
+LINEUP_CARRY_N <- 8
+
+# Named teams' carried term from the lineup columns of the next round's games
+# (the travel table with lu_named_<n>_h / _a). Returns tibble(team, b).
+lineup_carry_terms <- function(nxt, travel_lu, p) {
+  n <- p$lu_n %||% 8
+  t <- travel_lu[match(nxt$game_id, travel_lu$game_id), ]
+  h <- t[[paste0("lu_named_", n, "_h")]]; a <- t[[paste0("lu_named_", n, "_a")]]
+  if (is.null(h) || is.null(a)) return(tibble(team = character(0), b = numeric(0)))
+  tibble(team = c(nxt$home_team, nxt$away_team), L = as.numeric(c(h, a))) %>%
+    filter(is.finite(L)) %>% distinct(team, .keep_all = TRUE) %>%
+    transmute(team, b = p$beta_lu * L)
+}
+
+# Per-game carried term (shots, home minus away) for `remaining`.
+lineup_carry_game_terms <- function(remaining, carry, skip = character(0), n = LINEUP_CARRY_N) {
+  if (is.null(carry) || !nrow(carry) || !nrow(remaining)) return(numeric(nrow(remaining)))
+  long <- bind_rows(remaining %>% transmute(game_id, date, team = home_team),
+                    remaining %>% transmute(game_id, date, team = away_team)) %>%
+    arrange(date, game_id) %>% group_by(team) %>% mutate(k = row_number()) %>% ungroup()
+  k <- function(tm) long$k[match(paste(remaining$game_id, tm), paste(long$game_id, long$team))]
+  w <- function(kk) pmax(0, 1 - (kk - 1) / n)
+  b <- function(tm) coalesce(carry$b[match(tm, carry$team)], 0)
+  term <- b(remaining$home_team) * w(k(remaining$home_team)) - b(remaining$away_team) * w(k(remaining$away_team))
+  term[remaining$game_id %in% skip] <- 0
+  term
+}
+
 # ── Season simulation ────────────────────────────────────────────────────────
 # engine    v2_engine() advanced to the cut-off (every completed game)
 # season    season being simulated
@@ -269,11 +310,13 @@ simulate_finals <- function(rank, delta, pm_home, pm_gf, p, teams, season, done 
 #           with the lineup term), keyed by game_id; others use Layer A
 # finals_done completed finals (matches rows) of the season
 # history   completed games (matches rows), for the finals venue experience
+# carry     optional tibble(team, b): named teams' lineup term carried into
+#           later games (lineup_carry_terms()); NULL = next round only
 # Returns list(teams, sims: per-sim tibble, summary: per-team tibble).
 simulate_season <- function(engine, season, played, remaining, n_sims = 10000,
                             mo_next = NULL, finals_done = NULL, seed = 2027,
                             strength = sims_strength_params(), uncertainty = TRUE,
-                            history = NULL) {
+                            history = NULL, carry = NULL) {
   p <- engine$p
   set.seed(seed)
   hna <- played %>% filter(!is_final)
@@ -293,6 +336,10 @@ simulate_season <- function(engine, season, played, remaining, n_sims = 10000,
     if (!is.null(mo_next)) {
       j <- match(mo_next$game_id, mo$game_id); ok <- !is.na(j)
       for (nm in c("mh", "ma", "ch", "ca")) mo[[nm]][j[ok]] <- mo_next[[nm]][ok]
+    }
+    if (!is.null(carry) && nrow(carry)) {
+      ct <- lineup_carry_game_terms(remaining, carry, skip = mo_next$game_id %||% character(0))
+      mo$mh <- pmax(mo$mh + ct / 2 * mo$len, 1); mo$ma <- pmax(mo$ma - ct / 2 * mo$len, 1)
     }
     hi <- match(remaining$home_team, teams); ai <- match(remaining$away_team, teams)
     for (g in seq_len(nrow(remaining))) {
