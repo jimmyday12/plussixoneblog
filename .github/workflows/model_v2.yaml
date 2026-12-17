@@ -1,0 +1,69 @@
+name: model v2 (shadow)
+
+# Phase 4 shadow running of model v2 (docs/model-v2/phase3-sims-and-outputs.md).
+# Writes ONLY to data_files/model_v2/. v1 (data_process.yaml) stays live and
+# stays the Squiggle / Monash submission. Reads the AFLM.rds that
+# data_process.yaml writes, so it runs after each "update data" run, plus a
+# Tuesday-night run for the Wednesday (pre-selection, expected-lineup)
+# snapshot. Its own concurrency group, and it rebases before pushing, so it
+# never races data_process.yaml on git push.
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["update data"]
+    types: [completed]
+  schedule:
+    - cron: "17 21 * * 2"   # Tuesday 21:17 UTC: before the Wednesday Monash deadline
+
+concurrency:
+  group: model-v2
+  cancel-in-progress: false
+
+jobs:
+  model-v2:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - name: Install packages
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::tidyverse
+            any::here
+            any::arrow
+            any::jsonlite
+            any::cli
+            any::lubridate
+            any::httr
+            any::testthat
+            any::tidymodels
+            any::glmnet
+            any::xgboost
+            github::jimmyday12/fitzRoy
+      - name: v2 weekly run
+        run: Rscript scripts/model_v2/run_weekly_v2.R live
+      - name: Refresh v2 season caches (for the 2027 shadow scoring)
+        run: Rscript scripts/model_v2/refresh_v2_data.R
+      - name: v2 tests (incl. output contract)
+        run: Rscript tests/model_v2/run_tests.R
+      - name: Commit and push (data_files/model_v2 only)
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add data_files/model_v2
+          git commit -m 'model v2 shadow run' || { echo "No changes to commit"; exit 0; }
+          for i in 1 2 3 4; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((5 * i))
+          done
+          exit 1

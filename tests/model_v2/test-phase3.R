@@ -124,3 +124,30 @@ test_that("a replayed round reproduces the p2_prod backtest and writes the v1 co
     expect_true(file.exists(file.path(out, f)), label = f)
   unlink(out, recursive = TRUE)
 })
+
+test_that("after the Grand Final the run writes results and ratings only (season complete)", {
+  out <- file.path(tempdir(), "v2_complete_test")
+  unlink(out, recursive = TRUE)
+  m <- read_cache(v2_data_dir("matches.parquet")) %>% filter(season <= 2026)
+  aflm <- readr::read_rds(here::here("data_files", "raw-data", "AFLM.rds"))$results
+  inp <- list(matches = m, travel = load_travel(), results_v1 = aflm,
+              fixture_v1 = aflm[0, c("Season", "Game", "Date", "Round.Number", "Venue", "Home.Team", "Away.Team")],
+              season = 2026, mode = "replay")
+  r <- suppressMessages(run_weekly_v2(inp, out_dir = out, n_sims = 100, shadow = FALSE, lineup_mode = "none"))
+  expect_null(r$sims); expect_null(r$predictions)
+  for (f in c("AFLM_results.csv", "AFLM_elo.csv", "current_elo.csv", "AFLM.rds"))
+    expect_true(file.exists(file.path(out, f)), label = f)
+  for (f in c("AFLM_predictions.csv", "AFLM_sims_combined.csv", "AFLM_sims.rds"))
+    expect_false(file.exists(file.path(out, f)), label = f)
+  e <- read_csv(file.path(out, "current_elo.csv"), show_col_types = FALSE)
+  expect_equal(nrow(e), 18)
+  unlink(out, recursive = TRUE)
+})
+
+test_that("the refresh guard spots a changed or missing cached game", {
+  source(here::here("scripts", "model_v2", "refresh_v2_data.R"), local = TRUE)
+  old <- tibble(id = 1:3, x = c(1, NA, 3))
+  expect_length(changed_rows(old, tibble(id = 1:4, x = c(1, NA, 3, 9)), "id"), 0)
+  expect_equal(changed_rows(old, tibble(id = 1:3, x = c(1, 2, 3)), "id"), 2L)
+  expect_equal(changed_rows(old, tibble(id = c(1L, 3L), x = c(1, 3)), "id"), 2L)
+})

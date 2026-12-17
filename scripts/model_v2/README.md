@@ -195,3 +195,7 @@ Write-up: `docs/model-v2/phase3-sims-and-outputs.md`; generated tables:
 - `sims/check_replay.R`: the 2026 replay against the `p2_prod` / `p2_a` backtests.
 - Tests: `tests/model_v2/test-phase3.R` and `tests/model_v2/test-contract.R`
   (runs against `data_files/model_v2/processed-data/` or `V2_CONTRACT_DIR`).
+- `refresh_v2_data.R [season]`: append-only refresh of the season's caches
+  (matches, team games, player stats, lineups, lineup features) for the 2027
+  shadow scoring. `.github/workflows/model_v2.yaml` runs it after each v2
+  weekly run (shadow only; writes `data_files/model_v2/` only).

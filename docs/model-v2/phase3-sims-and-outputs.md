@@ -264,14 +264,33 @@ Both pages render without errors against the end-of-replay 2026 state and the 20
 - `tests/model_v2/test-contract.R`: §2.
 - `Rscript tests/model_v2/run_tests.R` passes.
 
-## 7. What remains before the switch PR (Phase 5)
+## 7. Shadow workflow and season caches (added 17 December 2026)
 
-1. **v2 workflow in shadow** (`model_v2.yaml`, its own concurrency group). Each run:
-   - after `data_process.yaml`'s data step, `Rscript scripts/model_v2/run_weekly_v2.R`;
-   - then `Rscript tests/model_v2/run_tests.R`;
-   - then commit `data_files/model_v2/`.
+- **`.github/workflows/model_v2.yaml`** (new file; nothing else under `.github/workflows/` changed).
+  - It runs after every successful `update data` run (`workflow_run`), and on Tuesday at 21:17 UTC for a pre-selection (expected-lineup) snapshot before the Wednesday Monash deadline. It can also be started by hand.
+  - Steps:
+    1. `run_weekly_v2.R live`;
+    2. `refresh_v2_data.R`;
+    3. `tests/model_v2/run_tests.R`;
+    4. commit `data_files/model_v2/` only.
+  - It runs in its own `model-v2` concurrency group, and pulls with rebase before each push (four tries).
+  - Scheduled and `workflow_run` triggers only fire from the default branch, so it does nothing until this branch is merged to `main`.
+  - Thursday-evening runs of `update data` (11:00 and 14:00 UTC) come after team selection, so they give level (i), named lineups.
+- **`scripts/model_v2/refresh_v2_data.R [season]`** keeps the caches the 2027 shadow scoring needs (`shadow_2027.R run 2027` / `decide 2027`):
+  - the Squiggle game list;
+  - `matches.parquet` and `team_games.parquet`, rebuilt from the live `AFLM.rds` and written only if every cached game is unchanged;
+  - the season's player stats and lineups (backtest seasons up to 2026 are never re-fetched);
+  - lineup features for the season's new games, appended. Existing rows are never recomputed.
+  - Checks so far:
+    - In the 2027 off-season it changes nothing, and the unchanged-games guard passes.
+    - Computing 2026's features through the append path reproduces the cached features for all 218 games.
+    - A test covers the guard.
+- **End-of-season path tested.** After the Grand Final, a run writes results and ratings only, with no predictions or sims, as v1 does.
 
-   It needs tidymodels and glmnet for the `b2_noint` shadow config, plus arrow and reactable. A Thursday-night run after team selection is needed for level (i), named lineups. The Wednesday run is level (ii).
+## 8. What remains before the switch PR (Phase 5)
+
+1. **Merge this branch to `main`** so `model_v2.yaml` starts shadow running (§7). Watch the first runs' logs (`data_files/model_v2/logs/weekly_runs.csv`).
+   - After Round 12: `Rscript scripts/model_v2/eval/shadow_2027.R run 2027`, then `decide 2027` (rule M).
 2. **First 2027 rounds:**
    - check `lineup_flags` in the run log against the 2027 sub / interchange format;
    - check the Opening Round fixture handling, if 2027 has one: `AFLM.rds$predictions` currently starts at Round 1 with 207 H&A games, the same as the AFL fixture.
